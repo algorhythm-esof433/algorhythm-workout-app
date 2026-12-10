@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ExperienceLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum FitnessGoal {
+  HYPERTROPHY
+  STRENGTH
+  ENDURANCE
+  WEIGHT_LOSS
+  GENERAL_FITNESS
+}
+
+enum SessionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+}
+
+model User {
+  id                    String           @id @default(uuid())
+  email                 String           @unique
+  passwordHash          String
+  fullName              String
+  age                   Int?
+  weightKg              Float?
+  heightCm              Float?
+  experienceLevel       ExperienceLevel  @default(BEGINNER)
+  goal                  FitnessGoal      @default(GENERAL_FITNESS)
+  availableEquipment    String[]         @default([])
+  injuryContraindications String[]       @default([])
+  daysPerWeek           Int              @default(3)
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  workoutPlans          WorkoutPlan[]
+  workoutSessions       WorkoutSession[]
+  metrics               UserMetric[]
+}
+
+model Exercise {
+  id                  String   @id @default(uuid())
+  name                String   @unique
+  primaryMuscle       String
+  secondaryMuscles    String[] @default([])
+  movementPattern     String   // e.g., "HORIZONTAL_PUSH", "SQUAT", "HINGE"
+  equipment           String   // e.g., "BARBELL", "DUMBBELL", "CABLE", "BODYWEIGHT"
+  difficultyTier      Int      @default(1) // 1 = Beginner, 2 = Intermediate, 3 = Advanced
+  contraindications   String[] @default([]) // e.g., ["LOWER_BACK", "SHOULDER"]
+  featureVector       Float[]  @default([]) // Numerical vector for Cosine Similarity Quick Pivot
+  instructions        String?
+  createdAt           DateTime @default(now())
+
+  plannedExercises    PlannedExercise[]
+  exerciseLogs        ExerciseLog[]
+}
+
+model WorkoutPlan {
+  id          String           @id @default(uuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  goal        FitnessGoal
+  weeksCount  Int              @default(4)
+  isActive    Boolean          @default(true)
+  aiRationale String?
+  createdAt   DateTime         @default(now())
+
+  sessions    WorkoutSession[]
+}
+
+model WorkoutSession {
+  id               String            @id @default(uuid())
+  userId           String
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId           String
+  plan             WorkoutPlan       @relation(fields: [planId], references: [id], onDelete: Cascade)
+  title            String            // e.g., "Upper Body Strength A"
+  scheduledDate    DateTime
+  status           SessionStatus     @default(SCHEDULED)
+  completedAt      DateTime?
+  sessionRpe       Float?
+  adaptationNotes  String?
+
+  plannedExercises PlannedExercise[]
+  exerciseLogs     ExerciseLog[]
+}
+
+model PlannedExercise {
+  id            String         @id @default(uuid())
+  sessionId     String
+  session       WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exerciseId    String
+  exercise      Exercise       @relation(fields: [exerciseId], references: [id])
+  orderIndex    Int
+  targetSets    Int
+  targetReps    String         // e.g., "8-10"
+  targetWeight  Float?
+  targetRpe     Float          @default(8.0)
+  restSeconds   Int            @default(90)
+}
+
+model ExerciseLog {
+  id            String         @id @default(uuid())
+  sessionId     String
+  session       WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exerciseId    String
+  exercise      Exercise       @relation(fields: [exerciseId], references: [id])
+  setNumber     Int
+  actualWeight  Float
+  actualReps    Int
+  actualRpe     Float
+  loggedAt      DateTime       @default(now())
+}
+
+model UserMetric {
+  id                 String   @id @default(uuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recordedAt         DateTime @default(now())
+  weightKg           Float?
+  estimatedOneRepMax Json?    // e.g., { "Bench Press": 85.0, "Squat": 110.0 }
+  fatigueScore       Float?   // 1.0 - 10.0 computed from recent session RPEs
+  adaptationAlert    String?  // AI coaching adjustment message
+}
