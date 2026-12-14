@@ -30,6 +30,11 @@ const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+interface RefreshPayload {
+  userId: string;
+  email: string;
+}
+
 function issueTokens(user: { id: string; email: string }, res: Response): string {
   const accessSecret = process.env.JWT_SECRET!;
   const refreshSecret = process.env.JWT_REFRESH_SECRET!;
@@ -125,6 +130,45 @@ router.post("/login", authLimiter, async (req: Request, res: Response): Promise<
   } catch (err) {
     console.error("Login error:", err);
     res.status(500).json({ error: "Internal server error during login" });
+  }
+});
+
+// POST /api/auth/refresh
+router.post("/refresh", async (req: Request, res: Response): Promise<void> => {
+  const token = req.cookies?.refreshToken as string | undefined;
+
+  if (!token) {
+    res.status(401).json({ error: "Unauthorized: Missing refresh token cookie" });
+    return;
+  }
+
+  const refreshSecret = process.env.JWT_REFRESH_SECRET;
+  if (!refreshSecret) {
+    res.status(500).json({ error: "Server misconfiguration: JWT_REFRESH_SECRET not set" });
+    return;
+  }
+
+  try {
+    const decoded = jwt.verify(token, refreshSecret, {
+      algorithms: ["HS256"],
+    }) as RefreshPayload;
+
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+      select: { id: true, email: true },
+    });
+
+    if (!user) {
+      res.clearCookie("refreshToken");
+      res.status(401).json({ error: "Unauthorized: User account no longer exists" });
+      return;
+    }
+
+    const accessToken = issueTokens(user, res);
+    res.status(200).json({ accessToken });
+  } catch {
+    res.clearCookie("refreshToken");
+    res.status(401).json({ error: "Unauthorized: Invalid or expired refresh token" });
   }
 });
 
