@@ -155,3 +155,9 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+node_modules/
+.next/
+dist/
+.env
+.env.local
+.DS_Store
