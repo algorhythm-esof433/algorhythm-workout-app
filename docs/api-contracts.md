@@ -1,18 +1,18 @@
-# API contracts (Frontend <-> Backend)
-Base URL: `NEXT_PUBLIC_API_URL`. All routes except register/login need `Authorization: Bearer <jwt>`. Errors: `{ "message": string }`.
+# Algorhythm API Contracts (v1)
 
-## Auth (Ahmad)
-- `POST /api/auth/register` `{email,password}` -> `{token,user:{id,email,onboarded}}`
-- `POST /api/auth/login` `{email,password}` -> same as register
-- `GET /api/auth/me` -> `{id,email,onboarded}`
-- `PUT /api/auth/profile` `{age,gender,heightCm,weightKg,goal,tier,equipment[],daysPerWeek,disclaimerAccepted}` -> `{ok:true}`
-  - goal: hypertrophy|strength|fat_loss|endurance; tier: beginner|intermediate|advanced
-  - equipment: bodyweight|dumbbells|barbell|cables|full_gym
+Base URL: `http://localhost:5000/api`
+Protected routes require header: `Authorization: Bearer <accessToken>`
 
-## Plans (Ihab / Hamid)
-- `POST /api/plans/generate` `{}` -> `{planId}`
-- `GET /api/plans/calendar` -> `Session[]`
-  - Session: `{id,title,focus:"upper"|"lower"|"push"|"pull"|"legs"|"full",date:"YYYY-MM-DD",status:"scheduled"|"done"|"missed"}`
-- `PATCH /api/plans/calendar-move` `{sessionId,date}` -> `{ok:true}`
+## 1. Authentication & Security (Track A)
+- POST /api/auth/register -> Body: { email, password, fullName } -> 201: { accessToken, user }
+- POST /api/auth/login -> Body: { email, password } -> 200: { accessToken, user } + HttpOnly refresh cookie
+- GET /api/users/me (Protected) -> 200: { user, activePlan }
+- PUT /api/users/onboarding (Protected) -> Body: { age, weightKg, heightCm, experienceLevel, goal, availableEquipment, injuryContraindications, daysPerWeek }
 
-Change a contract = open a PR editing this file and tag the other side.
+## 2. AI Workout Generation & Quick Pivot (Track B)
+- POST /api/workouts/generate (Protected) -> 201: Full WorkoutPlan with sessions & plannedExercises
+- POST /api/workouts/swap-exercise (Protected) -> Body: { exerciseId, excludedEquipment } -> 200: { alternatives }
+
+## 3. Gym-Floor Execution & Adaptation (Frontend + Track B)
+- GET /api/sessions/calendar?start=YYYY-MM-DD&end=YYYY-MM-DD (Protected) -> 200: { sessions }
+- POST /api/sessions/:id/complete (Protected) -> Body: { logs: [{ exerciseId, setNumber, actualWeight, actualReps, actualRpe }] } -> 200: { session, adaptationNotes }
