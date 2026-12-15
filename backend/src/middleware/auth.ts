@@ -26,8 +26,12 @@ export const requireAuth = (
   }
 
   const token = authHeader.split(" ")[1];
-  const secret = process.env.JWT_SECRET;
+  if (!token) {
+    res.status(401).json({ error: "Unauthorized: Missing Bearer token" });
+    return;
+  }
 
+  const secret = process.env.JWT_SECRET;
   if (!secret) {
     res.status(500).json({ error: "Server misconfiguration: JWT_SECRET not set" });
     return;
@@ -36,7 +40,7 @@ export const requireAuth = (
   try {
     const decoded = jwt.verify(token, secret, {
       algorithms: ["HS256"],
-    }) as JwtPayload;
+    }) as unknown as JwtPayload;
 
     req.user = {
       id: decoded.userId,

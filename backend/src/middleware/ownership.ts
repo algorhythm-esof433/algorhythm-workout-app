@@ -5,10 +5,6 @@ import type { AuthRequest } from "./auth.ts";
 
 const uuidSchema = z.string().uuid("Invalid resource ID format");
 
-/**
- * Prevents Insecure Direct Object Reference (IDOR) attacks on WorkoutPlan routes.
- * Ensures the authenticated user owns the target plan before proceeding.
- */
 export const requirePlanOwnership = async (
   req: AuthRequest,
   res: Response,
@@ -20,15 +16,15 @@ export const requirePlanOwnership = async (
     return;
   }
 
-  const planId = req.params.planId || req.params.id;
-  if (!uuidSchema.safeParse(planId).success) {
+  const parsedPlanId = uuidSchema.safeParse(req.params.planId ?? req.params.id);
+  if (!parsedPlanId.success) {
     res.status(400).json({ error: "Invalid workout plan ID" });
     return;
   }
 
   try {
     const plan = await prisma.workoutPlan.findUnique({
-      where: { id: planId },
+      where: { id: parsedPlanId.data },
       select: { userId: true },
     });
 
@@ -49,10 +45,6 @@ export const requirePlanOwnership = async (
   }
 };
 
-/**
- * Prevents IDOR attacks on WorkoutSession routes by verifying ownership
- * through the parent WorkoutPlan relation.
- */
 export const requireSessionOwnership = async (
   req: AuthRequest,
   res: Response,
@@ -64,20 +56,16 @@ export const requireSessionOwnership = async (
     return;
   }
 
-  const sessionId = req.params.sessionId || req.params.id;
-  if (!uuidSchema.safeParse(sessionId).success) {
+  const parsedSessionId = uuidSchema.safeParse(req.params.sessionId ?? req.params.id);
+  if (!parsedSessionId.success) {
     res.status(400).json({ error: "Invalid workout session ID" });
     return;
   }
 
   try {
     const session = await prisma.workoutSession.findUnique({
-      where: { id: sessionId },
-      select: {
-        workoutPlan: {
-          select: { userId: true },
-        },
-      },
+      where: { id: parsedSessionId.data },
+      select: { userId: true },
     });
 
     if (!session) {
@@ -85,7 +73,7 @@ export const requireSessionOwnership = async (
       return;
     }
 
-    if (session.workoutPlan.userId !== userId) {
+    if (session.userId !== userId) {
       res.status(403).json({ error: "Forbidden: You do not own this workout session" });
       return;
     }
