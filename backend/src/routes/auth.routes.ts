@@ -11,24 +11,58 @@ const router = Router();
 const authLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 10,
-  message: { error: "Too many authentication attempts. Please try again in 1 minute." },
+  message: { error: "Too many authentication attempts. Please try again in 1 minute.", code: "RATE_LIMITED" },
   standardHeaders: true,
   legacyHeaders: false,
 });
 
+// Validation rules. The frontend checks the same rules (frontend/src/lib/validation.ts) and shows
+// the error under the field; every issue message here is a code the UI translates (TR/EN).
+const emailField = z
+  .string({ error: "EMAIL_REQUIRED" })
+  .trim()
+  .toLowerCase()
+  .min(1, "EMAIL_REQUIRED")
+  .max(254, "EMAIL_TOO_LONG")
+  .email("EMAIL_INVALID");
+
 const registerSchema = z.object({
-  email: z.string().email("Invalid email format").toLowerCase().trim(),
+  fullName: z
+    .string({ error: "NAME_REQUIRED" })
+    .trim()
+    .min(1, "NAME_REQUIRED")
+    .min(2, "NAME_TOO_SHORT")
+    .max(60, "NAME_TOO_LONG")
+    // letters (any language), spaces, apostrophe, dot and hyphen; must start with a letter
+    .regex(/^\p{L}[\p{L}\p{M}' .-]*$/u, "NAME_INVALID"),
+  email: emailField,
   password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .max(72, "Password must be at most 72 characters"),
-  fullName: z.string().min(2, "Full name is required").max(100).trim(),
-});
+    .string({ error: "PASSWORD_REQUIRED" })
+    .min(1, "PASSWORD_REQUIRED")
+    .min(8, "PASSWORD_TOO_SHORT")
+    // bcrypt only reads the first 72 bytes (Turkish letters take 2 bytes each)
+    .refine((v) => Buffer.byteLength(v, "utf8") <= 72, "PASSWORD_TOO_LONG")
+    .refine((v) => /\p{L}/u.test(v) && /\d/.test(v), "PASSWORD_WEAK")
+    .refine((v) => v.trim() === v, "PASSWORD_SPACES"),
+}).refine((d) => d.password.toLowerCase() !== d.email, { path: ["password"], message: "PASSWORD_IS_EMAIL" });
 
 const loginSchema = z.object({
-  email: z.string().email().toLowerCase().trim(),
-  password: z.string().min(1, "Password is required"),
+  email: emailField,
+  password: z.string({ error: "PASSWORD_REQUIRED" }).min(1, "PASSWORD_REQUIRED").max(200, "PASSWORD_TOO_LONG"),
 });
+
+/** First error code per field, e.g. { email: "EMAIL_INVALID", password: "PASSWORD_WEAK" }. */
+function fieldErrors(error: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = String(issue.path[0] ?? "form");
+    out[key] ??= issue.message;
+  }
+  return out;
+}
+
+// Compared against when the e-mail is unknown, so a wrong e-mail and a wrong password take the same time.
+const DUMMY_HASH = bcrypt.hashSync("timing-equaliser-not-a-real-password", 12);
 
 interface RefreshPayload {
   userId: string;
@@ -65,7 +99,7 @@ function issueTokens(user: { id: string; email: string }, res: Response): string
 router.post("/register", authLimiter, async (req: Request, res: Response): Promise<void> => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: "Validation failed", details: parsed.error.flatten() });
+    res.status(400).json({ error: "Validation failed", code: "VALIDATION", fields: fieldErrors(parsed.error) });
     return;
   }
 
@@ -74,7 +108,7 @@ router.post("/register", authLimiter, async (req: Request, res: Response): Promi
   try {
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
-      res.status(409).json({ error: "An account with this email already exists" });
+      res.status(409).json({ error: "An account with this email already exists", code: "EMAIL_TAKEN", fields: { email: "EMAIL_TAKEN" } });
       return;
     }
 
@@ -97,7 +131,7 @@ router.post("/register", authLimiter, async (req: Request, res: Response): Promi
 router.post("/login", authLimiter, async (req: Request, res: Response): Promise<void> => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: "Invalid email or password format" });
+    res.status(400).json({ error: "Invalid email or password format", code: "VALIDATION", fields: fieldErrors(parsed.error) });
     return;
   }
 
@@ -105,14 +139,10 @@ router.post("/login", authLimiter, async (req: Request, res: Response): Promise<
 
   try {
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      res.status(401).json({ error: "Invalid email or password" });
-      return;
-    }
-
-    const validPassword = await bcrypt.compare(password, user.passwordHash);
-    if (!validPassword) {
-      res.status(401).json({ error: "Invalid email or password" });
+    // always run one bcrypt compare, so response time does not reveal whether the e-mail exists
+    const validPassword = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+    if (!user || !validPassword) {
+      res.status(401).json({ error: "Invalid email or password", code: "INVALID_CREDENTIALS" });
       return;
     }
 

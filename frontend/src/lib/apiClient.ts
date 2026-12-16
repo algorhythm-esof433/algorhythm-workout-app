@@ -32,7 +32,7 @@ export async function api<T>(path: string, opts: RequestInit = {}, retry = true)
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...opts.headers },
     });
   } catch {
-    throw new Error("Can't reach the server. Is the backend running?");
+    throw new ApiError("Can't reach the server. Is the backend running?", 0, "NETWORK");
   }
   const noRefresh = ["/api/auth/login", "/api/auth/register", "/api/auth/refresh"];
   if (res.status === 401 && retry && !noRefresh.includes(path)) {
@@ -42,7 +42,15 @@ export async function api<T>(path: string, opts: RequestInit = {}, retry = true)
   }
   if (!res.ok) {
     const m = await res.json().catch(() => ({}));
-    throw new Error(m.error ?? m.message ?? `Request failed (${res.status})`);
+    throw new ApiError(m.error ?? m.message ?? `Request failed (${res.status})`, res.status, m.code, m.fields);
   }
   return res.json();
+}
+
+/** Error from the backend: `code` and per-field `fields` codes (e.g. EMAIL_TAKEN) let forms show a translated message. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string, readonly fields?: Record<string, string>) {
+    super(message);
+    this.name = "ApiError";
+  }
 }
