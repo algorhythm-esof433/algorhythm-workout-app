@@ -1,0 +1,74 @@
+// Run: npm run seed   (safe to re-run; upserts by name). Format: name|PRIMARY|SECONDARY,..|PATTERN|EQUIPMENT|tier|CONTRA,..
+import { prisma } from "../src/lib/prisma.ts";
+import { exerciseVector } from "../src/services/similarityService.ts";
+
+const rows = `
+Push-Up|CHEST|TRICEPS,SHOULDERS|HORIZONTAL_PUSH|BODYWEIGHT|1|WRIST
+Dumbbell Bench Press|CHEST|TRICEPS,SHOULDERS|HORIZONTAL_PUSH|DUMBBELL|1|SHOULDER
+Barbell Bench Press|CHEST|TRICEPS,SHOULDERS|HORIZONTAL_PUSH|BARBELL|2|SHOULDER
+Incline Dumbbell Press|CHEST|SHOULDERS,TRICEPS|HORIZONTAL_PUSH|DUMBBELL|2|SHOULDER
+Cable Fly|CHEST|SHOULDERS|ISOLATION|CABLE|2|SHOULDER
+Machine Chest Press|CHEST|TRICEPS|HORIZONTAL_PUSH|MACHINE|1|
+Lat Pulldown|BACK|BICEPS|VERTICAL_PULL|CABLE|1|
+Seated Cable Row|BACK|BICEPS|HORIZONTAL_PULL|CABLE|1|
+One-Arm Dumbbell Row|BACK|BICEPS|HORIZONTAL_PULL|DUMBBELL|1|
+Barbell Row|BACK|BICEPS,HAMSTRINGS|HORIZONTAL_PULL|BARBELL|2|LOWER_BACK
+Pull-Up|BACK|BICEPS|VERTICAL_PULL|BODYWEIGHT|3|ELBOW
+Machine Row|BACK|BICEPS|HORIZONTAL_PULL|MACHINE|1|
+Inverted Row|BACK|BICEPS|HORIZONTAL_PULL|BODYWEIGHT|1|
+Dumbbell Shoulder Press|SHOULDERS|TRICEPS|VERTICAL_PUSH|DUMBBELL|1|SHOULDER
+Barbell Overhead Press|SHOULDERS|TRICEPS|VERTICAL_PUSH|BARBELL|2|SHOULDER
+Lateral Raise|SHOULDERS||ISOLATION|DUMBBELL|1|
+Cable Face Pull|SHOULDERS|BACK|ISOLATION|CABLE|1|
+Machine Shoulder Press|SHOULDERS|TRICEPS|VERTICAL_PUSH|MACHINE|1|SHOULDER
+Pike Push-Up|SHOULDERS|TRICEPS|VERTICAL_PUSH|BODYWEIGHT|2|SHOULDER,WRIST
+Dumbbell Curl|BICEPS||ISOLATION|DUMBBELL|1|
+Barbell Curl|BICEPS||ISOLATION|BARBELL|1|
+Cable Curl|BICEPS||ISOLATION|CABLE|1|
+Hammer Curl|BICEPS||ISOLATION|DUMBBELL|1|
+Chin-Up|BICEPS|BACK|VERTICAL_PULL|BODYWEIGHT|3|ELBOW
+Triceps Pushdown|TRICEPS||ISOLATION|CABLE|1|
+Overhead Dumbbell Extension|TRICEPS||ISOLATION|DUMBBELL|1|ELBOW
+Close-Grip Push-Up|TRICEPS|CHEST|HORIZONTAL_PUSH|BODYWEIGHT|1|WRIST
+Skull Crusher|TRICEPS||ISOLATION|BARBELL|2|ELBOW
+Bench Dip|TRICEPS|CHEST|VERTICAL_PUSH|BODYWEIGHT|1|SHOULDER,WRIST
+Goblet Squat|QUADS|GLUTES|SQUAT|DUMBBELL|1|KNEE
+Barbell Back Squat|QUADS|GLUTES,HAMSTRINGS|SQUAT|BARBELL|2|KNEE,LOWER_BACK
+Leg Press|QUADS|GLUTES|SQUAT|MACHINE|1|KNEE
+Leg Extension|QUADS||ISOLATION|MACHINE|1|KNEE
+Bodyweight Squat|QUADS|GLUTES|SQUAT|BODYWEIGHT|1|KNEE
+Walking Lunge|QUADS|GLUTES|LUNGE|DUMBBELL|2|KNEE
+Bulgarian Split Squat|QUADS|GLUTES|LUNGE|DUMBBELL|3|KNEE
+Romanian Deadlift|HAMSTRINGS|GLUTES|HINGE|BARBELL|2|LOWER_BACK
+Dumbbell Romanian Deadlift|HAMSTRINGS|GLUTES|HINGE|DUMBBELL|1|LOWER_BACK
+Lying Leg Curl|HAMSTRINGS||ISOLATION|MACHINE|1|
+Seated Leg Curl|HAMSTRINGS||ISOLATION|MACHINE|1|
+Nordic Curl|HAMSTRINGS||ISOLATION|BODYWEIGHT|3|KNEE
+Cable Pull-Through|HAMSTRINGS|GLUTES|HINGE|CABLE|1|LOWER_BACK
+Glute Bridge|GLUTES|HAMSTRINGS|HINGE|BODYWEIGHT|1|
+Barbell Hip Thrust|GLUTES|HAMSTRINGS|HINGE|BARBELL|2|
+Cable Kickback|GLUTES||ISOLATION|CABLE|1|
+Dumbbell Step-Up|GLUTES|QUADS|LUNGE|DUMBBELL|1|KNEE
+Standing Calf Raise|CALVES||ISOLATION|MACHINE|1|
+Bodyweight Calf Raise|CALVES||ISOLATION|BODYWEIGHT|1|
+Dumbbell Calf Raise|CALVES||ISOLATION|DUMBBELL|1|
+Plank|CORE||CORE|BODYWEIGHT|1|
+Cable Crunch|CORE||CORE|CABLE|1|
+Hanging Knee Raise|CORE||CORE|BODYWEIGHT|2|
+Dead Bug|CORE||CORE|BODYWEIGHT|1|
+Russian Twist|CORE||CORE|DUMBBELL|2|LOWER_BACK
+Ab Wheel Rollout|CORE||CORE|BODYWEIGHT|3|LOWER_BACK
+`.trim().split("\n");
+
+for (const r of rows) {
+  const [name, primary, sec, pattern, equipment, tier, contra] = r.split("|");
+  const data = {
+    name: name!, primaryMuscle: primary!, secondaryMuscles: sec ? sec.split(",") : [], movementPattern: pattern!,
+    equipment: equipment!, difficultyTier: Number(tier), contraindications: contra ? contra.split(",") : [],
+  };
+  const featureVector = exerciseVector(data);
+  await prisma.exercise.upsert({ where: { name: data.name }, update: { ...data, featureVector }, create: { ...data, featureVector } });
+}
+console.log(`Seeded ${rows.length} exercises`);
+await prisma.$disconnect();
+process.exit(0);
