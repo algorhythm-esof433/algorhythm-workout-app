@@ -2,17 +2,17 @@
 import {useState} from "react";import {useRouter} from "next/navigation";
 import {api} from "@/lib/apiClient";
 import type {Onboarding,Goal,Tier,Equipment} from "@/types";
-const goals:[Goal,string][]=[["hypertrophy","Build muscle"],["strength","Get stronger"],["fat_loss","Lose fat"],["endurance","Build endurance"]];
-const tiers:[Tier,string][]=[["beginner","Beginner"],["intermediate","Intermediate"],["advanced","Advanced"]];
-const gear:[Equipment,string][]=[["bodyweight","Bodyweight"],["dumbbells","Dumbbells"],["barbell","Barbell"],["cables","Cables"],["full_gym","Full gym"]];
+const goals:[Goal,string][]=[["HYPERTROPHY","Build muscle"],["STRENGTH","Get stronger"],["WEIGHT_LOSS","Lose fat"],["ENDURANCE","Build endurance"],["GENERAL_FITNESS","General fitness"]];
+const tiers:[Tier,string][]=[["BEGINNER","Beginner"],["INTERMEDIATE","Intermediate"],["ADVANCED","Advanced"]];
+const gear:[Equipment,string][]=[["BODYWEIGHT","Bodyweight"],["DUMBBELL","Dumbbells"],["BARBELL","Barbell"],["CABLE","Cables"],["MACHINE","Machines"]];
 export default function Onboard(){
   const r=useRouter();const [step,setStep]=useState(0);const [err,setErr]=useState("");const [busy,setBusy]=useState(false);
-  const [d,setD]=useState<Onboarding>({age:25,gender:"",heightCm:175,weightKg:70,goal:"hypertrophy",tier:"beginner",equipment:[],daysPerWeek:3,disclaimerAccepted:false});
+  const [d,setD]=useState<Onboarding>({age:25,gender:"",heightCm:175,weightKg:70,goal:"HYPERTROPHY",tier:"BEGINNER",equipment:[],daysPerWeek:3,disclaimerAccepted:false});
   const set=<K extends keyof Onboarding>(k:K,v:Onboarding[K])=>setD(p=>({...p,[k]:v}));
   const num=(k:"age"|"heightCm"|"weightKg",l:string)=><label className="block text-sm font-medium">{l}<input className="field mt-1" type="number" inputMode="decimal" value={d[k]} onChange={e=>set(k,+e.target.value)}/></label>;
-  const valid=[d.age>=14&&d.heightCm>=100&&d.weightKg>=30&&!!d.gender,true,d.equipment.length>0,d.disclaimerAccepted][step];
+  const valid=[d.age>=13&&d.heightCm>=100&&d.weightKg>=30&&!!d.gender,true,d.equipment.length>0,d.disclaimerAccepted][step];
   async function finish(){setBusy(true);setErr("");
-    try{await api("/api/auth/profile",{method:"PUT",body:JSON.stringify(d)});r.push("/dashboard/calendar");}
+    try{await api("/api/users/onboarding",{method:"PUT",body:JSON.stringify({age:d.age,weightKg:d.weightKg,heightCm:d.heightCm,experienceLevel:d.tier,goal:d.goal,availableEquipment:d.equipment,injuryContraindications:[],daysPerWeek:d.daysPerWeek})});await api("/api/plans/generate",{method:"POST"}).catch(()=>{});r.push("/dashboard/calendar");}
     catch(e){setErr((e as Error).message);setBusy(false);}}
   const Pills=<T extends string>(items:[T,string][],sel:(v:T)=>boolean,on:(v:T)=>void)=><div className="flex flex-wrap gap-2">{items.map(([v,l])=><button type="button" key={v} className="pill" aria-pressed={sel(v)} onClick={()=>on(v)}>{l}</button>)}</div>;
   return <main className="mx-auto min-h-screen max-w-md px-6 py-10">
