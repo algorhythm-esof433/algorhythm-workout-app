@@ -11,7 +11,7 @@ import { Activity, CalendarCheck, Dumbbell, Flame, TrendingDown, TrendingUp, Tro
 import MuscleMap from "@/components/viz/MuscleMap";
 import BmiCard from "@/components/analytics/BmiCard";
 import { DemoBadge, Ring, useExerciseName, useSessionTitle } from "@/components/viz/bits";
-import { getBodyMetrics, getHistory } from "@/lib/tracker/api";
+import { getBodyMetrics, getExercises, getHistory } from "@/lib/tracker/api";
 import { byId } from "@/lib/tracker/catalog";
 import { mondayOf } from "@/lib/tracker/demo";
 import { adherence, avgRpe, e1rmTrend, setsPerMuscle, streak, volumeOf, weeklyVolume } from "@/lib/tracker/metrics";
@@ -19,7 +19,14 @@ import { MUSCLES, type HistorySession, type MetricsResponse, type Muscle, type S
 import { useI18n } from "@/lib/i18n";
 
 const EMBER = "#ff6a13", INK = "#15181c", LIME = "#c6f432", STEEL = "#5b636b", LINE = "#d9dcd5", RUST = "#c2410c";
-const LIFTS = ["ex-bench", "ex-squat", "ex-rdl", "ex-row", "ex-incline-db", "ex-legpress"];
+const LIFTS = ["ex-bench", "ex-squat", "ex-rdl", "ex-row", "ex-incline-db", "ex-legpress"]; // demo data
+
+/** With real data: the loaded exercises the user logged most often (weighted ones first), at most 6. */
+function liftsFrom(history: HistorySession[]) {
+  const count = new Map<string, number>();
+  for (const s of history) for (const l of s.logs) if (byId(l.exerciseId)) count.set(l.exerciseId, (count.get(l.exerciseId) ?? 0) + (l.actualWeight > 0 ? 10 : 1));
+  return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id]) => id);
+}
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 function Card({ title, hint, icon, children, className = "" }: { title: string; hint?: string; icon?: React.ReactNode; children: React.ReactNode; className?: string }) {
@@ -39,10 +46,11 @@ export default function AnalyticsPage() {
   const [history, setHistory] = useState<HistorySession[] | null>(null);
   const [body, setBody] = useState<MetricsResponse | null>(null);
   const [source, setSource] = useState<Source | null>(null);
-  const [lift, setLift] = useState(LIFTS[0]);
+  const [liftPick, setLift] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([getHistory(8), getBodyMetrics()]).then(([h, m]) => {
+    // the library is loaded first so byId() knows the real exercise ids
+    Promise.all([getHistory(8), getBodyMetrics(), getExercises()]).then(([h, m]) => {
       setHistory(h.data); setBody(m.data);
       setSource(h.source === "demo" || m.source === "demo" ? "demo" : "api");
     });
@@ -54,7 +62,7 @@ export default function AnalyticsPage() {
     const cur = weeks[weeks.length - 1], prev = weeks[weeks.length - 2], prev2 = weeks[weeks.length - 3];
     const useCurrent = cur.volume > 0;
     const shown = useCurrent ? cur : prev, compare = useCurrent ? prev : prev2;
-    const delta = compare?.volume ? (shown.volume - compare.volume) / compare.volume : 0;
+    const delta = compare?.volume ? (shown.volume - compare.volume) / compare.volume : null; // null: nothing to compare with yet
     const adh = adherence(history);
     const perMuscle = setsPerMuscle(history, 4);
     const maxSets = Math.max(1, ...Object.values(perMuscle).map((v) => v ?? 0));
@@ -81,12 +89,14 @@ export default function AnalyticsPage() {
       .slice(0, 6);
 
     return {
-      weeks, shown, delta, useCurrent, adh, streak: streak(history), perMuscle, maxSets, metrics, lastW, firstW, heat, recent,
+      weeks, maxVolume: Math.max(0, ...weeks.map((w) => w.volume)), shown, delta, useCurrent, adh, streak: streak(history), perMuscle, maxSets, metrics, lastW, firstW, heat, recent,
       heightCm: body.heightCm,
     };
   }, [history, body]);
 
-  const trend = useMemo(() => (history ? e1rmTrend(history, lift, 8) : []), [history, lift]);
+  const lifts = useMemo(() => (source === "api" && history ? liftsFrom(history) : LIFTS), [source, history]);
+  const lift = liftPick && lifts.includes(liftPick) ? liftPick : lifts[0];
+  const trend = useMemo(() => (history && lift ? e1rmTrend(history, lift, 8) : []), [history, lift]);
 
   if (!d) {
     return (
@@ -127,10 +137,14 @@ export default function AnalyticsPage() {
           <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-ember/30 blur-2xl" aria-hidden />
           <p className="relative flex items-center gap-1.5 text-xs text-white/70"><Flame className="h-3.5 w-3.5 text-ember" />{d.useCurrent ? t("a.kpiVolume") : t("a.volumeTitle")}</p>
           <p className="relative mt-2 font-display text-2xl font-bold tabular-nums md:text-3xl">{num(d.shown.volume)}<span className="ml-1 text-sm font-medium text-white/60">{t("common.kg")}</span></p>
-          <p className={`relative mt-1 flex items-center gap-1 text-xs font-semibold ${d.delta >= 0 ? "text-lime" : "text-ember"}`}>
-            {d.delta >= 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
-            {t("a.vsLast", { p: `${d.delta >= 0 ? "+" : ""}${num(d.delta * 100, 0)}%` })}
-          </p>
+          {d.delta === null ? (
+            <p className="relative mt-1 text-xs font-semibold text-white/60">{t("a.firstWeek")}</p>
+          ) : (
+            <p className={`relative mt-1 flex items-center gap-1 text-xs font-semibold ${d.delta >= 0 ? "text-lime" : "text-ember"}`}>
+              {d.delta >= 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+              {t("a.vsLast", { p: `${d.delta >= 0 ? "+" : ""}${num(d.delta * 100, 0)}%` })}
+            </p>
+          )}
         </div>
         <div className="card flex items-center gap-3 p-4">
           <Ring value={d.adh.rate} size={64} stroke={7} track="#eceee9">
@@ -160,7 +174,7 @@ export default function AnalyticsPage() {
             <ComposedChart data={d.weeks} margin={{ top: 8, right: 0, left: -8, bottom: 0 }}>
               <CartesianGrid vertical={false} stroke="#eceee9" />
               <XAxis dataKey="week" tickFormatter={weekLabel} tick={{ fontSize: 11, fill: STEEL }} axisLine={false} tickLine={false} />
-              <YAxis yAxisId="v" tickFormatter={(v) => `${num(v / 1000, 1)}k`} tick={{ fontSize: 11, fill: STEEL }} axisLine={false} tickLine={false} width={46} />
+              <YAxis yAxisId="v" tickFormatter={(v) => (d.maxVolume >= 1000 ? `${num(v / 1000, 1)}k` : num(v))} tick={{ fontSize: 11, fill: STEEL }} axisLine={false} tickLine={false} width={46} />
               <YAxis yAxisId="r" orientation="right" domain={[5, 10]} tick={{ fontSize: 11, fill: STEEL }} axisLine={false} tickLine={false} width={28} />
               <Tooltip
                 contentStyle={tooltipStyle}
@@ -260,7 +274,7 @@ export default function AnalyticsPage() {
         {/* strength trend */}
         <Card title={t("a.strengthTitle")} hint={t("a.strengthHint")} icon={<TrendingUp className="h-5 w-5 text-ember" />} className="lg:col-span-3">
           <div className="-mt-1 mb-3 flex flex-wrap gap-1.5">
-            {LIFTS.map((id) => (
+            {lifts.map((id) => (
               <button key={id} type="button" className="pill px-3 py-1.5 text-xs" aria-pressed={lift === id} onClick={() => setLift(id)}>{exName(byId(id)!)}</button>
             ))}
           </div>

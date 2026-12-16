@@ -181,6 +181,7 @@ export default function LibraryPage() {
               </div>
               <div>
                 <h3 className="font-display text-lg font-bold">{t("l.steps")}</h3>
+                {steps(detail).length === 0 && <p className="mt-2 text-sm text-steel">{t("l.noSteps")}</p>}
                 <ol className="mt-3 space-y-3">
                   {steps(detail).map((s, i) => (
                     <li key={i} className="flex gap-3 text-sm">

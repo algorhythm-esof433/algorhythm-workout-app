@@ -166,4 +166,10 @@ export const CATALOG: Exercise[] = [
     ["Sırtüstü uzan, kollar yukarıda, dizler 90°.", "Zıt kol ve bacağı yavaşça indir.", "Geri dön ve taraf değiştir."]),
 ];
 
-export const byId = (id: string) => CATALOG.find((e) => e.id === id);
+// Exercises loaded from GET /api/exercises (UUID ids) are registered here, so charts that only
+// have an exerciseId (muscle balance, strength trend) can still find the muscle and the name.
+const loaded = new Map<string, Exercise>();
+export function registerExercises(list: Exercise[]) {
+  for (const e of list) loaded.set(e.id, e);
+}
+export const byId = (id: string) => loaded.get(id) ?? CATALOG.find((e) => e.id === id);

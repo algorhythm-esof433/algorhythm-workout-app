@@ -242,7 +242,8 @@ export default function WorkoutPage() {
                         key={`${p.exerciseId}-${n}`}
                         exerciseId={p.exerciseId} setNumber={n}
                         ghost={prev.find((l) => l.setNumber === n) ?? prev[prev.length - 1]}
-                        targetReps={p.targetReps} targetWeight={p.targetWeight} targetRpe={p.targetRpe}
+                        targetReps={p.targetReps} targetRpe={p.targetRpe}
+                        targetWeight={p.targetWeight ?? logFor(p.exerciseId, n - 1)?.actualWeight /* first time: carry the previous set forward */}
                         bodyweight={bodyweight} logged={logged} active={firstOpen && current?.id === p.id}
                         onLog={(l) => onLog(p, l)}
                         onEdit={() => setLogs(logs.filter((l) => !(l.exerciseId === p.exerciseId && l.setNumber === n)))}

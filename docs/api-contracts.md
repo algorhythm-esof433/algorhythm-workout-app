@@ -18,23 +18,34 @@ Protected routes require header: `Authorization: Bearer <accessToken>`
 - POST /api/sessions/:id/complete (Protected) -> Body: { logs: [{ exerciseId, setNumber, actualWeight, actualReps, actualRpe }] } -> 200: { session, adaptationNotes }
 
 ## 4. Gym-Floor Tracker, Exercise Library & Analytics (frontend: Gym-Floor Tracker & Analytics UI)
-The screens `/dashboard/workout/[id]`, `/dashboard/library` and `/dashboard/analytics` call the endpoints below.
-Until an endpoint exists, the screen falls back to demo data and shows a "Demo data" badge (see `frontend/src/lib/tracker/api.ts`).
+The screens `/dashboard`, `/dashboard/calendar`, `/dashboard/workout/[id]`, `/dashboard/library` and `/dashboard/analytics`
+call the endpoints below (client code: `frontend/src/lib/tracker/api.ts`). If the backend cannot be reached, or
+`NEXT_PUBLIC_DEMO=1`, a screen falls back to demo data and shows a "Demo data" badge.
 Field names follow `backend/prisma/schema.prisma`. Equipment values: `BODYWEIGHT | DUMBBELL | BARBELL | CABLE | MACHINE`.
+All need `Authorization: Bearer <accessToken>`. Errors: `{ "error": string }`.
 
-Already in this document (used as is):
-- POST /api/sessions/:id/complete (Protected) -> Body: { logs: [{ exerciseId, setNumber, actualWeight, actualReps, actualRpe }] } -> 200: { session, adaptationNotes }
+From `feature/frontend-scaffold` (Ahmad, `backend/src/routes/{exercise,session,plan}.routes.ts`), used as is:
+- GET /api/exercises?q=&muscle=&equipment=&tier= -> 200: { exercises: [{ id, name, primaryMuscle, secondaryMuscles, movementPattern, equipment, difficultyTier, contraindications, instructions }] }
+  The UI fills Turkish names, missing step-by-step instructions and joints from its local catalog, matched by `name`.
+- GET /api/sessions/:id (owner only) -> 200: { session: { id, title, scheduledDate, status, plannedExercises: [{ id, exerciseId, orderIndex, targetSets, targetReps, targetWeight, targetRpe, restSeconds, exercise: { name, primaryMuscle, equipment, instructions } }] } }
+- GET /api/sessions/calendar?start=YYYY-MM-DD&end=YYYY-MM-DD -> 200: { sessions: [{ id, title, scheduledDate, status }] }
+- PATCH /api/sessions/:id/reschedule  Body: { scheduledDate: ISO } -> 200: { session }
+- POST /api/plans/generate -> 201: { planId, sessions, rationale, guardrailLog, usedLlm }
 
-Already in `backend/src/routes/ai.routes.ts` (used as is):
-- POST /api/sessions/:id/pivot (Protected) -> Body: { sessionExerciseId, reason: "EQUIPMENT_TAKEN" | "JOINT_DISCOMFORT" | "SHORT_ON_TIME" } -> 200: { action: "SWAP", to, matchScore, alternatives } | { action: "TRIM", trimmed }
-
-Requested (new):
-- GET /api/exercises (Protected) -> 200: { exercises: [{ id, name, primaryMuscle, secondaryMuscles, movementPattern, equipment, difficultyTier, instructions, videoUrl }] }
-  Optional query: ?q=&muscle=&equipment=&difficulty= (the UI also filters on the client, so returning all rows is fine).
-  `instructions` = steps separated by "\n". Optional `nameTr` / `instructionsTr` are shown when the UI language is Turkish.
-- GET /api/sessions/:id (Protected, owner only) -> 200: { session: { id, title, scheduledDate, status, plannedExercises: [{ id, exerciseId, exercise, orderIndex, targetSets, targetReps, targetWeight, targetRpe, restSeconds }] } }
-- GET /api/exercises/last-sets?ids=<exerciseId,exerciseId> (Protected) -> 200: { lastSets: { [exerciseId]: [{ exerciseId, setNumber, actualWeight, actualReps, actualRpe }] } }
-  The sets from the user's most recent completed session for each exercise ("ghost previous set" placeholders).
-- GET /api/sessions/history?weeks=8 (Protected) -> 200: { sessions: [{ id, title, scheduledDate, status, completedAt, logs: [{ exerciseId, setNumber, actualWeight, actualReps, actualRpe }] }] }
+Added in `backend/src/routes/tracker.routes.ts` (mounted with `app.use("/api", trackerRoutes)`):
+- POST /api/sessions/:id/complete (owner only)  Body: { logs: [{ exerciseId, setNumber, actualWeight, actualReps, actualRpe }] }
+  -> 200: { session: { id, status: "COMPLETED", completedAt, sessionRpe }, adaptationNotes }
+  Replaces the session's ExerciseLog rows (safe to resend), sets `sessionRpe` = average RPE and stores a UserMetric row
+  with `estimatedOneRepMax` (best Epley e1RM per exercise name) and `fatigueScore`. 400 on an unknown exerciseId.
+- GET /api/history?weeks=8 -> 200: { sessions: [{ id, title, scheduledDate, status, completedAt, logs: [{ exerciseId, setNumber, actualWeight, actualReps, actualRpe, loggedAt }] }] }
+  From the Monday `weeks - 1` weeks ago to the end of this week, so this week's upcoming sessions are included.
   Analytics (volume load, adherence, streak, muscle balance, e1RM trend) is computed on the client from this list.
-- GET /api/users/metrics (Protected) -> 200: { heightCm, metrics: [{ recordedAt, weightKg }] }   (rows from UserMetric)
+  (Not `/api/sessions/history`: that path would be caught by `GET /api/sessions/:id`.)
+- GET /api/exercises/last-sets?ids=<id,id>&exclude=<sessionId> -> 200: { lastSets: { [exerciseId]: [{ exerciseId, setNumber, actualWeight, actualReps, actualRpe, loggedAt }] } }
+  The sets from the user's latest completed session with each exercise ("ghost previous set" placeholders).
+- GET /api/users/metrics -> 200: { heightCm, metrics: [{ recordedAt, weightKg }] }
+  UserMetric rows with a weight; until there are any, the onboarding weight is returned as the first point.
+
+Still to come (Track C, `backend/src/routes/ai.routes.ts` is not mounted yet):
+- POST /api/sessions/:id/pivot  Body: { sessionExerciseId, reason: "EQUIPMENT_TAKEN" | "JOINT_DISCOMFORT" | "SHORT_ON_TIME" } -> 200: { action: "SWAP", to, matchScore, alternatives } | { action: "TRIM", trimmed }
+  Until it answers, the Quick Swap modal ranks alternatives in the browser with the same rules, on the real exercise library.

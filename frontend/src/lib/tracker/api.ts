@@ -3,7 +3,7 @@
 // is not running, or NEXT_PUBLIC_DEMO=1, it falls back to demo data and reports
 // source: "demo", so the UI can show a small "demo data" badge.
 import { api } from "@/lib/apiClient";
-import { CATALOG } from "./catalog";
+import { CATALOG, registerExercises } from "./catalog";
 import { demoHistory, demoMetrics, demoPivot, demoSession, lastSetsFrom } from "./demo";
 import { mergeHistory } from "./store";
 import type {
@@ -62,7 +62,7 @@ export function normalizeExercise(r: RawExercise, id?: string): Exercise {
 let library: Promise<Exercise[]> | null = null;
 function fetchLibrary() {
   library ??= api<{ exercises: RawExercise[] }>("/api/exercises")
-    .then((r) => r.exercises.map((e) => normalizeExercise(e)))
+    .then((r) => { const list = r.exercises.map((e) => normalizeExercise(e)); registerExercises(list); return list; })
     .catch((e) => { library = null; throw e; });
   return library;
 }
@@ -85,6 +85,7 @@ export function getSession(id: string) {
       const plannedExercises = [...session.plannedExercises]
         .sort((a, b) => a.orderIndex - b.orderIndex)
         .map((p) => ({ ...p, exercise: normalizeExercise({ ...byId.get(p.exerciseId), ...p.exercise }, p.exerciseId) }));
+      registerExercises(plannedExercises.map((p) => p.exercise));
       return { ...session, plannedExercises } as WorkoutSessionDetail;
     },
     () => demoSession(id),
