@@ -1,7 +1,7 @@
 "use client";
 // The signed-in user's avatar and profile summary (data from GET /api/users/me via authContext).
 import Link from "next/link";
-import { Activity, ArrowRight, CalendarDays, Dumbbell, ShieldCheck, Target, User as UserIcon } from "lucide-react";
+import { Activity, ArrowRight, Pencil, CalendarDays, Dumbbell, ShieldCheck, Target, User as UserIcon } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n/messages";
 import type { User } from "@/types";
@@ -51,6 +51,9 @@ export function ProfileCard({ user }: { user: User }) {
           <p className="truncate text-sm text-steel">{user.email}</p>
         </div>
         {user.createdAt && <p className="hidden text-xs text-steel sm:block">{t("h.memberSince", { d: date(user.createdAt, { month: "long", year: "numeric" }) })}</p>}
+        <Link href="/dashboard/profile" className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm font-semibold hover:border-ink/30 hover:bg-bone">
+          <Pencil className="h-3.5 w-3.5" aria-hidden />{t("pr.editShort")}
+        </Link>
       </div>
       <dl className="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
         {rows.map(([icon, label, value]) => (

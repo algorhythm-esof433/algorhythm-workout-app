@@ -68,7 +68,7 @@ export default function DragDropCalendar({ initial, days, demo = false, mode = "
     onDragEnd: () => { setDrag(null); setOver(null); },
   };
   const cellTone = (day: string) =>
-    over === day ? "border-cobalt bg-cobalt/5 ring-2 ring-cobalt/20"
+    over === day ? "border-ember bg-ember/5 ring-2 ring-ember/25"
       : day === today ? "border-ember bg-white"
       : !open(day) ? "border-line/70 bg-bone/60"
       : "border-line bg-white";

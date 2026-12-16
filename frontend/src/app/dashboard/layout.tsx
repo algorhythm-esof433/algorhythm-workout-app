@@ -44,11 +44,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <LanguageToggle />
           {user && (
             <div className="flex items-center gap-2.5 rounded-xl border border-line bg-white p-2.5">
-              <Avatar user={user} size="sm" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{displayName(user)}</p>
-                <p className="truncate text-xs text-steel">{user.email}</p>
-              </div>
+              <Link href="/dashboard/profile" aria-current={path === "/dashboard/profile" ? "page" : undefined} title={t("pr.edit")}
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-0.5 hover:bg-bone">
+                <Avatar user={user} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{displayName(user)}</span>
+                  <span className="block truncate text-xs text-steel">{user.email}</span>
+                </span>
+              </Link>
               <button onClick={logout} className="rounded-md p-1.5 text-steel hover:bg-bone hover:text-ink" aria-label={t("nav.logout")} title={t("nav.logout")}>
                 <LogOut className="h-4 w-4" />
               </button>
@@ -66,7 +69,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <LanguageToggle />
             {user && (
               <>
-                <span title={`${displayName(user)} · ${user.email}`}><Avatar user={user} size="sm" /></span>
+                <Link href="/dashboard/profile" aria-label={`${t("pr.title")}: ${displayName(user)}`}><Avatar user={user} size="sm" /></Link>
                 <button onClick={logout} className="rounded-md p-1.5 text-steel hover:bg-bone hover:text-ink" aria-label={t("nav.logout")}><LogOut className="h-4 w-4" /></button>
               </>
             )}

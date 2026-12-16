@@ -235,10 +235,10 @@ function TextField({ label, icon, error, valid, input, inputRef, right, extra }:
   return (
     <div>
       <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">{label}</label>
-      <div className={`flex items-center rounded-lg border bg-white transition focus-within:ring-2 ${error ? "border-rust focus-within:ring-rust/20" : "border-line focus-within:border-cobalt focus-within:ring-cobalt/20"}`}>
+      <div className={`flex items-center rounded-lg border bg-white transition focus-within:ring-2 ${error ? "border-rust focus-within:ring-rust/20" : "border-line focus-within:border-ember-deep focus-within:ring-ember/20"}`}>
         <span className={`pl-3.5 [&>svg]:h-4 [&>svg]:w-4 ${error ? "text-rust" : "text-steel"}`} aria-hidden>{icon}</span>
         <input id={id} ref={inputRef} {...input} aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined}
-          className="min-w-0 flex-1 bg-transparent px-3 py-3 text-base outline-none placeholder:text-steel/50 focus-visible:outline-none" />
+          className="bare min-w-0 flex-1 bg-transparent px-3 py-3 text-base outline-none placeholder:text-steel/50 focus-visible:outline-none" />
         {valid && !error && !right && <Check className="mr-3.5 h-4 w-4 text-mint" aria-hidden />}
         {right && <span className="pr-1.5">{right}</span>}
       </div>

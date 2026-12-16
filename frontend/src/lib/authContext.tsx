@@ -20,6 +20,8 @@ interface Ctx {
   logout(): void;
   /** Reload the profile from GET /api/users/me, e.g. after onboarding. */
   refresh(): Promise<void>;
+  /** Put a profile the server just returned (e.g. PATCH /api/users/me) into the context. */
+  setProfile(u: User): void;
 }
 
 const AuthCtx = createContext<Ctx>(null!);
@@ -83,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           auth("/api/auth/register", email, password, fullName),
 
         refresh,
+        setProfile: setUser,
 
         logout: () => {
           localStorage.removeItem("token");

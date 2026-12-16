@@ -2,12 +2,12 @@
 // Onboarding: four short steps after sign-up, in the same split layout as the log-in screens.
 // Front-end checks use lib/validation.ts; the backend (PUT /api/users/onboarding) checks the
 // same limits and answers with per-field codes, which are shown under the matching field.
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Activity, AlertCircle, ArrowLeft, ArrowRight, Cable, CalendarDays, Check, Cog, Dumbbell, Flame, HeartPulse,
-  Loader2, PersonStanding, Ruler, Scale, ShieldCheck, Sparkles, Target, Trophy, User, Weight,
+  Activity, AlertCircle, ArrowLeft, ArrowRight, CalendarDays, Check, Dumbbell,
+  Loader2, Ruler, Scale, ShieldCheck, Sparkles, Target, User,
 } from "lucide-react";
 import { api, ApiError } from "@/lib/apiClient";
 import { useAuth } from "@/lib/authContext";
@@ -15,21 +15,11 @@ import { LanguageToggle, useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { checkAge, checkHeight, checkWeight, ONBOARDING_LIMITS, parseNum } from "@/lib/validation";
 import { DarkBackdrop, Logo } from "@/components/brand";
+import { AREAS, Bars, Chip, Choice, ErrorText, GEAR, GOALS, Group, NumField, TIERS } from "@/components/profile-fields";
 import type { Equipment, Goal, Tier } from "@/types";
 
 const DEMO = process.env.NEXT_PUBLIC_DEMO === "1";
 
-const GOALS: [Goal, ReactNode][] = [
-  ["HYPERTROPHY", <Dumbbell key="h" />], ["STRENGTH", <Trophy key="s" />], ["WEIGHT_LOSS", <Flame key="w" />],
-  ["ENDURANCE", <HeartPulse key="e" />], ["GENERAL_FITNESS", <Activity key="g" />],
-];
-const TIERS: Tier[] = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
-const GEAR: [Equipment, ReactNode][] = [
-  ["BODYWEIGHT", <PersonStanding key="b" />], ["DUMBBELL", <Dumbbell key="d" />], ["BARBELL", <Weight key="ba" />],
-  ["CABLE", <Cable key="c" />], ["MACHINE", <Cog key="m" />],
-];
-// the same codes as the seed's contraindications, so the plan generator can filter on them
-const AREAS = ["SHOULDER", "KNEE", "LOWER_BACK", "WRIST", "ELBOW"] as const;
 // an example spread of training days (Mon = 0) for each weekly count
 const WEEK: Record<number, number[]> = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
 
@@ -285,8 +275,8 @@ export default function Onboarding() {
                   </div>
 
                   <div className="mt-5">
-                    <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm leading-relaxed transition ${errorFor("disclaimerAccepted") ? "border-rust bg-rust/5" : accepted ? "border-cobalt/40 bg-cobalt/5" : "border-line bg-white"}`}>
-                      <input data-field="disclaimerAccepted" type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-cobalt" checked={accepted}
+                    <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm leading-relaxed transition ${errorFor("disclaimerAccepted") ? "border-rust bg-rust/5" : accepted ? "border-ember/50 bg-ember/5" : "border-line bg-white"}`}>
+                      <input data-field="disclaimerAccepted" type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-ember" checked={accepted}
                         aria-invalid={!!errorFor("disclaimerAccepted")}
                         onChange={(e) => { setAccepted(e.target.checked); clearServer("disclaimerAccepted"); }} />
                       <span>
@@ -333,81 +323,6 @@ function Title({ title, sub }: { title: string; sub: string }) {
       <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
       <p className="mt-2 text-steel">{sub}</p>
     </>
-  );
-}
-
-function ErrorText({ children, id }: { children: ReactNode; id?: string }) {
-  return <p id={id} className="mt-2 flex items-center gap-1 text-xs font-medium text-rust"><AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />{children}</p>;
-}
-
-function Group({ label, error, action, children }: { label: ReactNode; error?: string; action?: ReactNode; children: ReactNode }) {
-  const id = useId();
-  return (
-    <div role="group" aria-labelledby={id} className="mt-8">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <p id={id} className="text-sm font-semibold">{label}</p>{action}
-      </div>
-      {children}
-      {error && <ErrorText>{error}</ErrorText>}
-    </div>
-  );
-}
-
-function NumField({ label, unit, icon, value, onChange, onBlur, error, valid, field, placeholder, inputMode }: {
-  label: string; unit: string; icon: ReactNode; value: string; onChange: (v: string) => void; onBlur: () => void;
-  error?: string; valid: boolean; field: string; placeholder: string; inputMode: "numeric" | "decimal";
-}) {
-  const id = useId();
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">{label}</label>
-      <div className={`flex items-center rounded-lg border bg-white transition focus-within:ring-2 ${error ? "border-rust focus-within:ring-rust/20" : "border-line focus-within:border-cobalt focus-within:ring-cobalt/20"}`}>
-        <span className={`pl-3.5 [&>svg]:h-4 [&>svg]:w-4 ${error ? "text-rust" : "text-steel"}`} aria-hidden>{icon}</span>
-        <input id={id} data-field={field} type="text" inputMode={inputMode} autoComplete="off" value={value} placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, "").slice(0, 6))} onBlur={onBlur}
-          aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined}
-          className="min-w-0 flex-1 bg-transparent px-3 py-3 font-display text-lg font-semibold tabular-nums outline-none placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:text-steel/40 focus-visible:outline-none" />
-        {valid && value && !error ? <Check className="h-4 w-4 text-mint" aria-hidden /> : null}
-        <span className="px-3.5 text-sm font-medium text-steel">{unit}</span>
-      </div>
-      {error && <ErrorText id={`${id}-err`}>{error}</ErrorText>}
-    </div>
-  );
-}
-
-function Choice({ selected, onClick, icon, title, desc, multi, compact, field }: {
-  selected: boolean; onClick: () => void; icon: ReactNode; title: string; desc?: string;
-  multi?: boolean; compact?: boolean; field?: string;
-}) {
-  return (
-    <button type="button" data-field={field} aria-pressed={selected} onClick={onClick}
-      className={`relative flex w-full gap-3 rounded-xl border bg-white p-4 text-left transition hover:-translate-y-px hover:shadow-sm ${compact ? "flex-col" : "items-center"} ${selected ? "border-cobalt ring-2 ring-cobalt/15" : "border-line hover:border-ink/25"}`}>
-      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg transition [&>svg]:h-5 [&>svg]:w-5 ${selected ? "bg-cobalt text-white" : "bg-bone text-ink"}`} aria-hidden>{icon}</span>
-      <span className="min-w-0 pr-6">
-        <span className="block font-semibold">{title}</span>
-        {desc && <span className="mt-0.5 block text-sm leading-snug text-steel">{desc}</span>}
-      </span>
-      <span className={`absolute right-3.5 top-3.5 grid h-5 w-5 place-items-center border transition ${multi ? "rounded-md" : "rounded-full"} ${selected ? "border-cobalt bg-cobalt text-white" : "border-line bg-white"}`} aria-hidden>
-        {selected && <Check className="h-3 w-3" strokeWidth={3} />}
-      </span>
-    </button>
-  );
-}
-
-function Bars({ n }: { n: number }) {
-  return (
-    <span className="flex h-5 items-end gap-0.5">
-      {[1, 2, 3].map((i) => <span key={i} className={`w-1.5 rounded-sm ${i <= n ? "bg-current" : "bg-current opacity-25"}`} style={{ height: `${i * 33}%` }} />)}
-    </span>
-  );
-}
-
-function Chip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" aria-pressed={selected} onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition ${selected ? "border-ink bg-ink text-bone" : "border-line bg-white hover:border-ink/30"}`}>
-      {selected && <Check className="h-3.5 w-3.5" aria-hidden />}{children}
-    </button>
   );
 }
 

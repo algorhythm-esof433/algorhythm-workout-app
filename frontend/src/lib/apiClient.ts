@@ -22,7 +22,9 @@ export async function api<T>(path: string, opts: RequestInit = {}, retry = true)
       age: 24, heightCm: 178, weightKg: 74, availableEquipment: ["DUMBBELL", "BARBELL", "CABLE", "MACHINE"], injuryContraindications: [], daysPerWeek: 3,
     };
     if (path === "/api/auth/login" || path === "/api/auth/register") return { accessToken: "demo", user } as T;
+    if (path === "/api/users/me" && opts.method === "PATCH") return { user: { ...user, ...JSON.parse(String(opts.body ?? "{}")) } } as T;
     if (path === "/api/users/me") return { user, activePlan: null } as T;
+    if (path === "/api/users/me/password") return { ok: true } as T;
     if (path === "/api/users/onboarding" || path === "/api/plans/generate" || path === "/api/auth/logout" || /^\/api\/sessions\/.+\/reschedule$/.test(path))
       return { ok: true } as T;
   }

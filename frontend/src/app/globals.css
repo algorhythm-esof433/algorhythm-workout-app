@@ -11,6 +11,7 @@
   --color-cobalt: #2b4dff;
   --color-rust: #c2410c;
   --color-ember: #ff6a13;
+  --color-ember-deep: #e2560a;
   --color-lime: #c6f432;
   --color-mint: #16a34a;
   --font-sans: var(--font-inter), system-ui, sans-serif;
@@ -23,9 +24,26 @@ body {
 
 /* in the base layer, so a component can replace it with its own focus style (e.g. the auth fields) */
 @layer base {
+  /* brand-orange focus ring (a shade darker than ember so it stays visible on white) */
   :focus-visible {
-    outline: 2px solid #2b4dff;
+    outline: 2px solid var(--color-ember-deep);
     outline-offset: 2px;
+  }
+  /* text fields: orange border + soft glow instead of an outline; wrapped inputs (.bare) are styled by their wrapper */
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"]):not(.bare), select, textarea):focus-visible {
+    outline: none;
+    border-color: var(--color-ember-deep);
+    box-shadow: 0 0 0 3px rgb(255 106 19 / 0.2);
+  }
+  input[type="checkbox"], input[type="radio"], input[type="range"] {
+    accent-color: var(--color-ember);
+  }
+  /* Tailwind v4 no longer gives buttons a pointer cursor */
+  :where(button, [role="button"], a[href], summary, select, label[for], input[type="checkbox"], input[type="radio"], input[type="range"]):not(:disabled) {
+    cursor: pointer;
+  }
+  :where(button, input, select, textarea):disabled {
+    cursor: not-allowed;
   }
 }
 
@@ -46,7 +64,7 @@ body {
     @apply rounded-full border border-line bg-white px-4 py-2 text-sm transition;
   }
   .pill[aria-pressed="true"] {
-    @apply border-cobalt bg-cobalt text-white;
+    @apply border-ember bg-ember font-semibold text-ink;
   }
   .card {
     @apply rounded-xl border border-line bg-white;
