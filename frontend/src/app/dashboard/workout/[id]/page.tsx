@@ -10,7 +10,7 @@ import { DemoBadge, EquipmentChip, Ring, useExerciseName, useSessionTitle } from
 import SetLoggerRow from "@/components/workout/SetLoggerRow";
 import RestTimer from "@/components/workout/RestTimer";
 import QuickPivotModal from "@/components/workout/QuickPivotModal";
-import { completeSession, getHistory, getLastSets, getSession, pivotExercise } from "@/lib/tracker/api";
+import { applySwap, completeSession, getHistory, getLastSets, getSession, pivotExercise } from "@/lib/tracker/api";
 import { nextSession } from "@/lib/tracker/metrics";
 import { addLocalCompleted, clearDraft, loadDraft, saveDraft } from "@/lib/tracker/store";
 import { avgRpe, bestE1rm, localAdaptationNote, volumeOf } from "@/lib/tracker/metrics";
@@ -125,6 +125,7 @@ export default function WorkoutPage() {
     }
     if (!pick) return;
     setPlan(plan.map((x) => (x.id === p.id ? { ...x, exercise: pick, exerciseId: pick.id, targetWeight: null, coachNote: "SWAP" } : x)));
+    void applySwap(id, p.id, pick.id); // keep the swap in the database (no-op in demo mode)
     const ls = await getLastSets([pick.id], id);
     setLastSets((prev) => ({ ...prev, ...ls.data }));
   }

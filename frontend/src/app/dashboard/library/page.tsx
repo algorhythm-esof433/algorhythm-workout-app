@@ -20,6 +20,7 @@ export default function LibraryPage() {
   const [muscles, setMuscles] = useState<Muscle[]>([]);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [levels, setLevels] = useState<Difficulty[]>([]);
+  const [withSecondary, setWithSecondary] = useState(false); // also match exercises that work the muscle as a helper
   const [showFilters, setShowFilters] = useState(false);
   const [detail, setDetail] = useState<Exercise | null>(null);
 
@@ -39,16 +40,17 @@ export default function LibraryPage() {
     const needle = q.trim().toLocaleLowerCase(locale);
     return all.filter((e) =>
       (!needle || e.name.toLocaleLowerCase(locale).includes(needle) || (e.nameTr ?? "").toLocaleLowerCase(locale).includes(needle)) &&
-      (!muscles.length || muscles.includes(e.primaryMuscle)) &&
+      (!muscles.length || muscles.includes(e.primaryMuscle) || (withSecondary && e.secondaryMuscles.some((m) => muscles.includes(m)))) &&
       (!equipment.length || equipment.includes(e.equipment)) &&
       (!levels.length || levels.includes(e.difficultyTier)));
-  }, [all, q, muscles, equipment, levels, locale]);
+  }, [all, q, muscles, equipment, levels, withSecondary, locale]);
 
   const counts = useMemo(() => Object.fromEntries(MUSCLES.map((m) => [m, (all ?? []).filter((e) => e.primaryMuscle === m).length])), [all]);
   const active = muscles.length + equipment.length + levels.length;
   const steps = (e: Exercise) => ((lang === "tr" && e.instructionsTr) || e.instructions || "").split("\n").filter(Boolean);
   const similar = (e: Exercise) => (all ?? []).filter((x) => x.id !== e.id && x.primaryMuscle === e.primaryMuscle).slice(0, 4);
   const videoHref = (e: Exercise) => e.videoUrl || `https://www.youtube.com/results?search_query=${encodeURIComponent(`${e.name} exercise form`)}`;
+  const embed = (e: Exercise) => youTubeId(e.videoUrl);
 
   const filters = (
     <div className="space-y-4">
@@ -61,6 +63,10 @@ export default function LibraryPage() {
             </button>
           ))}
         </div>
+        <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-xs font-medium text-steel">
+          <input type="checkbox" className="h-4 w-4 accent-cobalt" checked={withSecondary} onChange={(e) => setWithSecondary(e.target.checked)} />
+          {t("l.withSecondary")}
+        </label>
       </div>
       <div>
         <p className="eyebrow mb-2 text-steel">{t("l.equipment")}</p>
@@ -191,7 +197,20 @@ export default function LibraryPage() {
                   ))}
                 </ol>
               </div>
-              <a href={videoHref(detail)} target="_blank" rel="noopener noreferrer" className="btn-ember w-full"><CirclePlay className="h-5 w-5" />{t("l.video")}</a>
+              {embed(detail) ? (
+                <div>
+                  <h3 className="font-display text-lg font-bold">{t("l.demo")}</h3>
+                  <div className="mt-3 aspect-video overflow-hidden rounded-xl bg-ink">
+                    <iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${embed(detail)}?rel=0`} title={t("l.demoOf", { name: exName(detail) })}
+                      loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <a href={videoHref(detail)} target="_blank" rel="noopener noreferrer" className="btn-ember w-full"><CirclePlay className="h-5 w-5" />{t("l.video")}</a>
+                  <p className="mt-1.5 text-center text-[11px] text-steel">{t("l.videoSearch")}</p>
+                </div>
+              )}
               {similar(detail).length > 0 && (
                 <div>
                   <h3 className="font-display text-lg font-bold">{t("l.similar")}</h3>
@@ -213,4 +232,18 @@ export default function LibraryPage() {
       )}
     </div>
   );
+}
+
+/** The video id of a YouTube watch, short or embed link; null for anything else. */
+function youTubeId(url?: string | null): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, "");
+    const id = host === "youtu.be" ? u.pathname.slice(1)
+      : host.endsWith("youtube.com") || host.endsWith("youtube-nocookie.com")
+        ? u.searchParams.get("v") ?? u.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1] ?? null
+        : null;
+    return id && /^[\w-]{6,20}$/.test(id) ? id : null;
+  } catch { return null; }
 }

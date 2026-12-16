@@ -55,6 +55,7 @@ export interface SetLog {
   actualWeight: number;
   actualReps: number;
   actualRpe: number;
+  notes?: string;
   loggedAt?: string;
 }
 

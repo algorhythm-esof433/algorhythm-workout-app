@@ -33,7 +33,8 @@ From `feature/frontend-scaffold` (Ahmad, `backend/src/routes/{exercise,session,p
 - POST /api/plans/generate -> 201: { planId, sessions, rationale, guardrailLog, usedLlm }
 
 Added in `backend/src/routes/tracker.routes.ts` (mounted with `app.use("/api", trackerRoutes)`):
-- POST /api/sessions/:id/complete (owner only)  Body: { logs: [{ exerciseId, setNumber, actualWeight, actualReps, actualRpe }] }
+- POST /api/sessions/:id/complete (owner only)  Body: { logs: [{ exerciseId, setNumber, actualWeight, actualReps, actualRpe, notes? }] }
+  notes: optional, at most 200 characters, stored on ExerciseLog.notes and returned by /history and /exercises/last-sets.
   -> 200: { session: { id, status: "COMPLETED", completedAt, sessionRpe }, adaptationNotes }
   Replaces the session's ExerciseLog rows (safe to resend), sets `sessionRpe` = average RPE and stores a UserMetric row
   with `estimatedOneRepMax` (best Epley e1RM per exercise name) and `fatigueScore`. 400 on an unknown exerciseId.
@@ -46,6 +47,13 @@ Added in `backend/src/routes/tracker.routes.ts` (mounted with `app.use("/api", t
 - GET /api/users/metrics -> 200: { heightCm, metrics: [{ recordedAt, weightKg }] }
   UserMetric rows with a weight; until there are any, the onboarding weight is returned as the first point.
 
-Still to come (Track C, `backend/src/routes/ai.routes.ts` is not mounted yet):
-- POST /api/sessions/:id/pivot  Body: { sessionExerciseId, reason: "EQUIPMENT_TAKEN" | "JOINT_DISCOMFORT" | "SHORT_ON_TIME" } -> 200: { action: "SWAP", to, matchScore, alternatives } | { action: "TRIM", trimmed }
-  Until it answers, the Quick Swap modal ranks alternatives in the browser with the same rules, on the real exercise library.
+Quick Pivot (FR5), in `backend/src/routes/tracker.routes.ts`:
+- POST /api/sessions/:id/pivot  Body: { sessionExerciseId, reason: "EQUIPMENT_TAKEN" | "JOINT_DISCOMFORT" | "SHORT_ON_TIME" }
+  -> 200: { action: "SWAP", to, matchScore, alternatives: [{ exercise, score }] } | { action: "TRIM", trimmed }
+  -> 404 { code: "NO_MATCH" } when nothing safe fits; 409 { code: "SESSION_COMPLETED" }
+  Candidates: same primary muscle, equipment the user has (bodyweight always), none of the user's injuryContraindications;
+  "Equipment taken" needs other equipment, "Joint discomfort" needs a movement without the current one's contraindications.
+  Ranked by cosine similarity of Exercise.featureVector (or of muscles + movement pattern + difficulty). Nothing is saved.
+- POST /api/sessions/:id/pivot/apply  Body: { sessionExerciseId, exerciseId } -> 200: { plannedExercise }
+  Saves the picked swap on the PlannedExercise, so the session still shows it after a reload.
+  `ai.routes.ts` (Track C) has its own /pivot; if it is mounted later, keep only one of the two.

@@ -2,7 +2,7 @@
 // One set on the gym floor. Last session's numbers appear as grey "ghost" placeholders;
 // tapping ✓ with empty fields logs exactly those numbers, so a repeat set is one thumb tap.
 import { useState } from "react";
-import { Check, Pencil } from "lucide-react";
+import { Check, Pencil, StickyNote } from "lucide-react";
 import type { SetLog } from "@/lib/tracker/types";
 import { parseReps } from "@/lib/tracker/demo";
 import { useI18n } from "@/lib/i18n";
@@ -28,6 +28,8 @@ export default function SetLoggerRow(p: SetLoggerRowProps) {
   const [weight, setWeight] = useState("");
   const [reps, setReps] = useState("");
   const [rpe, setRpe] = useState<number | null>(null);
+  const [note, setNote] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
 
   const ghostWeight = p.ghost?.actualWeight ?? p.targetWeight ?? 0;
   const ghostReps = p.ghost?.actualReps ?? parseReps(p.targetReps).max;
@@ -40,9 +42,10 @@ export default function SetLoggerRow(p: SetLoggerRowProps) {
       actualWeight: p.bodyweight ? 0 : weight === "" ? ghostWeight : Math.max(0, parseFloat(weight.replace(",", ".")) || 0),
       actualReps: reps === "" ? ghostReps : Math.max(0, parseInt(reps, 10) || 0),
       actualRpe: rpe ?? ghostRpe,
+      ...(note.trim() ? { notes: note.trim().slice(0, 200) } : {}),
       loggedAt: new Date().toISOString(),
     });
-    setWeight(""); setReps(""); setRpe(null);
+    setWeight(""); setReps(""); setRpe(null); setNote(""); setNoteOpen(false);
   }
 
   if (p.logged) {
@@ -50,10 +53,13 @@ export default function SetLoggerRow(p: SetLoggerRowProps) {
     return (
       <div className="animate-pop flex items-center gap-3 rounded-lg bg-mint/10 px-3 py-2.5">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-mint text-white"><Check className="h-4 w-4" aria-hidden /></span>
-        <p className="flex-1 font-display text-lg font-semibold tabular-nums">
-          {p.bodyweight ? t("common.bw") : `${num(l.actualWeight, 1)} ${t("common.kg")}`} × {l.actualReps}
-          <span className="ml-2 rounded-full bg-white px-2 py-0.5 align-middle text-xs font-bold text-steel">RPE {num(l.actualRpe, 1)}</span>
-        </p>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-lg font-semibold tabular-nums">
+            {p.bodyweight ? t("common.bw") : `${num(l.actualWeight, 1)} ${t("common.kg")}`} × {l.actualReps}
+            <span className="ml-2 rounded-full bg-white px-2 py-0.5 align-middle text-xs font-bold text-steel">RPE {num(l.actualRpe, 1)}</span>
+          </p>
+          {l.notes && <p className="mt-0.5 flex items-start gap-1 text-xs text-steel"><StickyNote className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />{l.notes}</p>}
+        </div>
         <button type="button" onClick={p.onEdit} className="rounded-md p-2 text-steel hover:bg-white" aria-label={t("w.edit", { n: p.setNumber })}>
           <Pencil className="h-4 w-4" aria-hidden />
         </button>
@@ -103,7 +109,10 @@ export default function SetLoggerRow(p: SetLoggerRowProps) {
         </button>
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pl-10">
-        <p className="text-xs text-steel/80">{ghostText}</p>
+        <p className="text-xs text-steel/80">
+          {ghostText}
+          {p.ghost?.notes && <span className="block italic">{t("w.lastNote", { n: p.ghost.notes })}</span>}
+        </p>
         <div className="flex items-center gap-1" role="group" aria-label={t("w.rpe")}>
           <span className="mr-1 text-[11px] font-bold text-steel" title={t("w.rpeHelp")}>RPE</span>
           {RPES.map((v) => {
@@ -117,8 +126,21 @@ export default function SetLoggerRow(p: SetLoggerRowProps) {
               </button>
             );
           })}
+          <button type="button" onClick={() => setNoteOpen(!noteOpen)} aria-expanded={noteOpen} aria-label={t("w.note")} title={t("w.note")}
+            className={`ml-1 grid h-7 w-7 place-items-center rounded-full transition ${note.trim() ? "bg-cobalt text-white" : noteOpen ? "bg-ink text-bone" : "bg-bone text-steel hover:bg-line"}`}>
+            <StickyNote className="h-3.5 w-3.5" aria-hidden />
+          </button>
         </div>
       </div>
+      {noteOpen && (
+        <div className="mt-2 pl-10">
+          <input type="text" value={note} maxLength={200} autoFocus onChange={(e) => setNote(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); log(); } }}
+            aria-label={`${t("w.set")} ${p.setNumber} · ${t("w.note")}`} placeholder={t("w.notePh")}
+            className="w-full rounded-md border border-line bg-white px-3 py-2 text-sm placeholder:text-steel/50" />
+          <p className="mt-1 text-right text-[11px] text-steel/70">{note.length}/200</p>
+        </div>
+      )}
     </div>
   );
 }

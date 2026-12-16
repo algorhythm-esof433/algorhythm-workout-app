@@ -121,7 +121,7 @@ export function completeSession(id: string, logs: SetLog[]) {
   return withFallback<CompleteResponse>(
     () => api<CompleteResponse>(`/api/sessions/${encodeURIComponent(id)}/complete`, {
       method: "POST",
-      body: JSON.stringify({ logs: logs.map(({ exerciseId, setNumber, actualWeight, actualReps, actualRpe }) => ({ exerciseId, setNumber, actualWeight, actualReps, actualRpe })) }),
+      body: JSON.stringify({ logs: logs.map(({ exerciseId, setNumber, actualWeight, actualReps, actualRpe, notes }) => ({ exerciseId, setNumber, actualWeight, actualReps, actualRpe, ...(notes?.trim() ? { notes: notes.trim().slice(0, 200) } : {}) })) }),
     }),
     () => ({ session: { id, status: "COMPLETED" }, adaptationNotes: null }),
   );
@@ -139,6 +139,16 @@ export async function pivotExercise(sessionId: string, sessionExerciseId: string
   const fromCatalog = CATALOG.some((e) => e.id === current.id);
   const pool = fromCatalog ? CATALOG : await fetchLibrary().catch(() => CATALOG);
   return { data: demoPivot(current, excludeIds, reason, pool), source: "demo" };
+}
+
+// POST /api/sessions/:id/pivot/apply  { sessionExerciseId, exerciseId }: saves a picked swap,
+// so the session still shows it after a reload. Demo mode has nothing to save to.
+export async function applySwap(sessionId: string, sessionExerciseId: string, exerciseId: string): Promise<boolean> {
+  if (DEMO) return false;
+  try {
+    await api(`/api/sessions/${encodeURIComponent(sessionId)}/pivot/apply`, { method: "POST", body: JSON.stringify({ sessionExerciseId, exerciseId }) });
+    return true;
+  } catch { return false; }
 }
 
 // pivotService.ts returns { action, to, matchScore, alternatives: Exercise[] }; the modal wants scored options.
