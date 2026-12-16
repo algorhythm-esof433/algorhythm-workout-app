@@ -25,7 +25,10 @@ export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("en");
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY) as Lang | null;
+    // ?lang=en|tr in the address wins (handy for demos and shared links) and is remembered
+    const fromUrl = new URLSearchParams(location.search).get("lang");
+    if (fromUrl === "tr" || fromUrl === "en") { try { localStorage.setItem(STORAGE_KEY, fromUrl); } catch { /* ignore */ } }
+    const saved = (fromUrl ?? localStorage.getItem(STORAGE_KEY)) as Lang | null;
     const initial: Lang = saved === "tr" || saved === "en" ? saved : navigator.language.toLowerCase().startsWith("tr") ? "tr" : "en";
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read the saved choice once after hydration
     setLangState(initial);

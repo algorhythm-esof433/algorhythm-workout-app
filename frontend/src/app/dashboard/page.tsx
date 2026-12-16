@@ -24,7 +24,9 @@ export default function Home() {
     if (!history) return null;
     const monday = mondayOf(); monday.setHours(0, 0, 0, 0);
     const thisWeek = history.filter((s) => new Date(s.scheduledDate) >= monday);
-    const next = thisWeek.find((s) => s.status !== "COMPLETED") ?? thisWeek[0];
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const open = thisWeek.filter((s) => s.status !== "COMPLETED");
+    const next = open.find((s) => new Date(s.scheduledDate) >= today) ?? open[0] ?? thisWeek[0];
     return {
       doneThisWeek: thisWeek.filter((s) => s.status === "COMPLETED").length,
       plannedThisWeek: thisWeek.length,

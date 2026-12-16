@@ -73,10 +73,9 @@ export default function SetLoggerRow(p: SetLoggerRowProps) {
         <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full font-display text-sm font-bold ${p.active ? "bg-ember text-ink" : "bg-bone text-steel"}`}>{p.setNumber}</span>
         {!p.bodyweight && (
           <label className="flex-1">
-            <span className="sr-only">{t("w.weight")}</span>
-            <div className="relative">
+                        <div className="relative">
               <input
-                inputMode="decimal" type="text" value={weight} onChange={(e) => setWeight(e.target.value)}
+                aria-label={`${t("w.set")} ${p.setNumber} · ${t("w.weight")}`} inputMode="decimal" type="text" value={weight} onChange={(e) => setWeight(e.target.value)}
                 placeholder={num(ghostWeight, 1)}
                 className="w-full rounded-md border border-line bg-white py-2.5 pl-3 pr-8 font-display text-lg font-semibold tabular-nums placeholder:text-steel/45"
               />
@@ -86,10 +85,9 @@ export default function SetLoggerRow(p: SetLoggerRowProps) {
         )}
         <span className="text-steel" aria-hidden>×</span>
         <label className="flex-1">
-          <span className="sr-only">{t("w.reps")}</span>
-          <div className="relative">
+                    <div className="relative">
             <input
-              inputMode="numeric" type="text" value={reps} onChange={(e) => setReps(e.target.value.replace(/\D/g, ""))}
+              aria-label={`${t("w.set")} ${p.setNumber} · ${t("w.reps")}`} inputMode="numeric" type="text" value={reps} onChange={(e) => setReps(e.target.value.replace(/\D/g, ""))}
               placeholder={String(ghostReps)}
               className="w-full rounded-md border border-line bg-white py-2.5 pl-3 pr-12 font-display text-lg font-semibold tabular-nums placeholder:text-steel/45"
             />
