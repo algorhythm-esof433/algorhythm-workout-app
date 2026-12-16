@@ -1,0 +1,114 @@
+// ─────────────────────────────────────────────────────────────
+// MERGE INTO backend/prisma/schema.prisma  (coordinate with Hamid)
+// Only the fields the AI engine depends on are listed. Add your
+// own relations to User (Ahmad) where marked.
+// ─────────────────────────────────────────────────────────────
+
+model Exercise {
+  id              Int      @id @default(autoincrement())
+  name            String   @unique
+  primaryMuscle   String   // chest|back|shoulders|biceps|triceps|quads|hamstrings|glutes|calves|core
+  secondaryMuscles String[]
+  equipment       String   // bodyweight|dumbbells|barbell|cables|machines  (ONE value)
+  difficulty      Int      // 1=beginner 2=intermediate 3=advanced
+  goalTags        String[] // subset of hypertrophy|strength|fat_loss|endurance
+  movementPattern String   // squat|hinge|horizontal_push|vertical_push|horizontal_pull|vertical_pull|lunge|isolation|core|carry
+  stressedJoints  String[] // knee|shoulder|elbow|wrist|lower_back|hip|ankle  (used by Quick Pivot)
+  isCompound      Boolean  @default(true)
+  videoUrl        String?
+  instructions    String?
+}
+
+// Needed by aiPlanService (owner: Ahmad/Melike onboarding)
+model UserProfile {
+  userId       Int      @id          // + @relation to User
+  age          Int
+  gender       String
+  heightCm     Float
+  weightKg     Float
+  goal         String   // hypertrophy|strength|fat_loss|endurance
+  experience   String   // beginner|intermediate|advanced
+  equipment    String[] // bodyweight|dumbbells|barbell|cables|machines|full_gym
+  daysPerWeek  Int
+  availableDays Int[]   // ISO weekdays 1=Mon..7=Sun
+}
+
+model WorkoutPlan {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  weeks     Int
+  status    String   @default("ACTIVE") // ACTIVE|ARCHIVED
+  createdAt DateTime @default(now())
+  sessions  WorkoutSession[]
+}
+
+model WorkoutSession {
+  id            Int      @id @default(autoincrement())
+  planId        Int
+  plan          WorkoutPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  weekNumber    Int
+  scheduledDate DateTime
+  title         String
+  focus         String
+  status        String   @default("SCHEDULED") // SCHEDULED|COMPLETED|SKIPPED (MISSED is derived)
+  completedAt   DateTime?
+  exercises     SessionExercise[]
+}
+
+model SessionExercise {
+  id                 Int     @id @default(autoincrement())
+  sessionId          Int
+  session            WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exerciseId         Int
+  originalExerciseId Int?    // set when swapped by Quick Pivot / adaptation
+  orderIndex         Int
+  targetSets         Int
+  repsMin            Int
+  repsMax            Int
+  restSeconds        Int
+  targetRpe          Float?
+  coachNote          String? // e.g. "Reduce load ~10% (AI adaptation)"
+  logs               ExerciseLog[]
+}
+
+model ExerciseLog {            // owner: Nene writes via /sessions/:id/log-set
+  id                Int      @id @default(autoincrement())
+  sessionExerciseId Int
+  sessionExercise   SessionExercise @relation(fields: [sessionExerciseId], references: [id], onDelete: Cascade)
+  userId            Int
+  exerciseId        Int
+  setNumber         Int
+  weightKg          Float
+  reps              Int
+  rpe               Float?
+  notes             String?
+  loggedAt          DateTime @default(now())
+}
+
+model AdaptationProposal {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  planId     Int
+  code       String   // MISSED_STREAK|HIGH_FATIGUE|FAILED_REPS|PLATEAU
+  action     String   // REDUCE_VOLUME|DELOAD|REDUCE_LOAD|SWAP_EXERCISE
+  dedupeKey  String
+  trigger    String   // human-readable trigger (shown in Logic Inspector)
+  rationale  String
+  params     Json
+  evidence   Json
+  status     String   @default("PENDING") // PENDING|APPROVED|DISMISSED
+  createdAt  DateTime @default(now())
+  resolvedAt DateTime?
+  @@index([userId, status])
+  @@index([dedupeKey])
+}
+
+model AiDecisionLog {          // powers the "Inspect AI Decision" drawer
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  planId    Int?
+  kind      String   // PLAN_GENERATION|PIVOT|ADAPTATION_PROPOSED|ADAPTATION_APPLIED
+  payload   Json
+  createdAt DateTime @default(now())
+  @@index([userId, planId])
+}

@@ -1,0 +1,307 @@
+{
+  "info": {
+    "name": "Algorhythm \u2013 AI engine (Member 5)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Set baseUrl (e.g. http://localhost:4000) and token. Login request path/body is an ASSUMPTION \u2013 match Ahmad's auth routes."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "sessionId",
+      "value": "1"
+    },
+    {
+      "key": "sessionExerciseId",
+      "value": "1"
+    },
+    {
+      "key": "proposalId",
+      "value": "1"
+    },
+    {
+      "key": "planId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Login (adjust to Ahmad's API)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"Test1234!\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const j = pm.response.json(); if (j.token) pm.collectionVariables.set('token', j.token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Generate plan",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/plans/generate",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"weeks\": 4\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 created',()=>pm.response.to.have.status(201));",
+              "const j=pm.response.json();pm.test('has planId & guardrails',()=>{pm.expect(j.planId).to.be.a('number');pm.expect(j.guardrails).to.be.an('array');});",
+              "pm.collectionVariables.set('planId', j.planId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Pivot \u2013 equipment taken",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/sessions/{{sessionId}}/pivot",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sessionExerciseId\": 1,\n  \"reason\": \"EQUIPMENT_TAKEN\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('swap or trim',()=>pm.expect(['SWAP','TRIM']).to.include(pm.response.json().action));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Pivot \u2013 joint discomfort",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/sessions/{{sessionId}}/pivot",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sessionExerciseId\": 1,\n  \"reason\": \"JOINT_DISCOMFORT\"\n}"
+        }
+      }
+    },
+    {
+      "name": "4. Pivot \u2013 short on time",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/sessions/{{sessionId}}/pivot",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sessionExerciseId\": 1,\n  \"reason\": \"SHORT_ON_TIME\"\n}"
+        }
+      }
+    },
+    {
+      "name": "5. AI check (pending proposals)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/ai/check"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200',()=>pm.response.to.have.status(200));",
+              "pm.test('array',()=>pm.expect(pm.response.json()).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Approve proposal",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/ai/proposals/{{proposalId}}/approve"
+      }
+    },
+    {
+      "name": "7. Dismiss proposal",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/ai/proposals/{{proposalId}}/dismiss"
+      }
+    },
+    {
+      "name": "8. Decisions (Logic Inspector)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/ai/decisions?planId={{planId}}"
+      }
+    },
+    {
+      "name": "9. No token \u2192 401",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/ai/check"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Bad body \u2192 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/plans/generate",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"weeks\": 99\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

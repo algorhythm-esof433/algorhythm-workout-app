@@ -1,11 +1,103 @@
-@tailwind base;@tailwind components;@tailwind utilities;
-body{@apply bg-bone text-ink font-sans antialiased;}
-:focus-visible{outline:2px solid #2B4DFF;outline-offset:2px;}
-@layer components{
-.btn{@apply inline-flex items-center justify-center rounded-md bg-ink px-4 py-3 text-sm font-semibold text-bone transition active:scale-[.98] disabled:opacity-50;}
-.btn-ghost{@apply inline-flex items-center justify-center rounded-md border border-line px-4 py-3 text-sm font-semibold;}
-.field{@apply w-full rounded-md border border-line bg-white px-3 py-3 text-base;}
-.pill{@apply rounded-full border border-line bg-white px-4 py-2 text-sm;}
-.pill[aria-pressed=true]{@apply border-cobalt bg-cobalt text-white;}
+@import "tailwindcss";
+
+/* Algorhythm design tokens (Tailwind v4). Same palette the scaffold used with v3,
+   plus "ember" and "lime" accents taken from the project presentations. */
+@theme inline {
+  --color-bone: #f2f3ef;
+  --color-ink: #15181c;
+  --color-ink-2: #1f242a;
+  --color-steel: #5b636b;
+  --color-line: #d9dcd5;
+  --color-cobalt: #2b4dff;
+  --color-rust: #c2410c;
+  --color-ember: #ff6a13;
+  --color-ember-deep: #e2560a;
+  --color-lime: #c6f432;
+  --color-mint: #16a34a;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-grotesk), system-ui, sans-serif;
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+body {
+  @apply bg-bone font-sans text-ink antialiased;
+}
+
+/* in the base layer, so a component can replace it with its own focus style (e.g. the auth fields) */
+@layer base {
+  /* brand-orange focus ring (a shade darker than ember so it stays visible on white) */
+  :focus-visible {
+    outline: 2px solid var(--color-ember-deep);
+    outline-offset: 2px;
+  }
+  /* text fields: orange border + soft glow instead of an outline; wrapped inputs (.bare) are styled by their wrapper */
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"]):not(.bare), select, textarea):focus-visible {
+    outline: none;
+    border-color: var(--color-ember-deep);
+    box-shadow: 0 0 0 3px rgb(255 106 19 / 0.2);
+  }
+  input[type="checkbox"], input[type="radio"], input[type="range"] {
+    accent-color: var(--color-ember);
+  }
+  /* Tailwind v4 no longer gives buttons a pointer cursor */
+  :where(button, [role="button"], a[href], summary, select, label[for], input[type="checkbox"], input[type="radio"], input[type="range"]):not(:disabled) {
+    cursor: pointer;
+  }
+  :where(button, input, select, textarea):disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-ink px-4 py-3 text-sm font-semibold text-bone transition active:scale-[.98] disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-line px-4 py-3 text-sm font-semibold transition active:scale-[.98];
+  }
+  .btn-ember {
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-ember px-4 py-3 text-sm font-semibold text-ink transition active:scale-[.98] disabled:opacity-50;
+  }
+  .field {
+    @apply w-full rounded-md border border-line bg-white px-3 py-3 text-base;
+  }
+  .field:focus-visible {
+    border-color: var(--color-ember-deep);
+  }
+  .pill {
+    @apply rounded-full border border-line bg-white px-4 py-2 text-sm transition;
+  }
+  .pill[aria-pressed="true"] {
+    @apply border-ember bg-ember font-semibold text-ink;
+  }
+  .card {
+    @apply rounded-xl border border-line bg-white;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold tracking-[0.14em] uppercase;
+  }
+}
+
+/* hide number spinners on the gym-floor inputs */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+@keyframes pop {
+  0% { transform: scale(0.9); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.animate-pop {
+  animation: pop 0.18s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
