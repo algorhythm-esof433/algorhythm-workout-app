@@ -93,7 +93,7 @@ export default function MuscleMap({ primary = [], secondary = [], heat, selected
             aria-label={interactive ? tk(`m.${r.muscle}`) : undefined}
             onClick={interactive ? () => onToggle!(r.muscle) : undefined}
             onKeyDown={interactive ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle!(r.muscle); } } : undefined}
-            className={interactive ? "cursor-pointer outline-none transition hover:opacity-80 focus-visible:opacity-70" : undefined}
+            className={interactive ? "cursor-pointer transition hover:opacity-80 focus-visible:opacity-70" : undefined}
           >
             <title>{tk(`m.${r.muscle}`)}</title>
             {r.shapes.map((s, i) => draw(s, i, { fill: fillFor(r.muscle) }))}

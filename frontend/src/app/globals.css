@@ -21,9 +21,12 @@ body {
   @apply bg-bone font-sans text-ink antialiased;
 }
 
-:focus-visible {
-  outline: 2px solid #2b4dff;
-  outline-offset: 2px;
+/* in the base layer, so a component can replace it with its own focus style (e.g. the auth fields) */
+@layer base {
+  :focus-visible {
+    outline: 2px solid #2b4dff;
+    outline-offset: 2px;
+  }
 }
 
 @layer components {
