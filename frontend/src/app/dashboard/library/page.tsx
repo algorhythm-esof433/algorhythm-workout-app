@@ -64,7 +64,7 @@ export default function LibraryPage() {
           ))}
         </div>
         <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-xs font-medium text-steel">
-          <input type="checkbox" className="h-4 w-4 accent-cobalt" checked={withSecondary} onChange={(e) => setWithSecondary(e.target.checked)} />
+          <input type="checkbox" className="h-4 w-4 accent-ember" checked={withSecondary} onChange={(e) => setWithSecondary(e.target.checked)} />
           {t("l.withSecondary")}
         </label>
       </div>
