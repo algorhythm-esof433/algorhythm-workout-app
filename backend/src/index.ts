@@ -5,6 +5,9 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes.ts";
 import userRoutes from "./routes/user.routes.ts";
+import exerciseRoutes from "./routes/exercise.routes.ts";
+import planRoutes from "./routes/plan.routes.ts";
+import sessionRoutes from "./routes/session.routes.ts";
 import trackerRoutes from "./routes/tracker.routes.ts";
 
 const app = express();
@@ -26,7 +29,10 @@ app.get("/api/health", (_req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
-app.use("/api", trackerRoutes); // Gym-Floor Tracker: complete, history, last-sets, metrics
+app.use("/api/exercises", exerciseRoutes);
+app.use("/api/plans", planRoutes);
+app.use("/api/sessions", sessionRoutes);
+app.use("/api", trackerRoutes); // Gym-Floor Tracker: history, last-sets, complete, pivot (after the more specific routers)
 
 app.listen(PORT, () => {
   console.log(`🚀 Algorhythm API running on http://localhost:${PORT}`);
