@@ -33,7 +33,7 @@ ESOF433 Graduation Project, İstanbul Nişantaşı University.
 | FR3 | Exercise library | 55 exercises with filters for muscle (optionally secondary muscles), equipment and level; detail view with instructions and a video demo |
 | FR4 | Calendar | Week and month views, drag and drop to reschedule, warnings for heavy leg days back to back and for two workouts on one day |
 | FR5 | Gym-floor tracker | Big set-logging rows (weight, reps, RPE, optional note), last time's sets as a hint, rest timer, progress saved on the device, workout summary, **Quick Pivot** (swap an exercise for a safe one that trains the same muscle) |
-| FR6 | Adaptive feedback | Suggestion card on the home screen (see [Known limitations](#known-limitations)) |
+| FR6 | Adaptive feedback | After each workout the rules look at the logged sets (high fatigue, missed workouts, failed reps, plateau). The home screen shows the suggestion with its reason; nothing in the plan changes until you approve it |
 | FR7 | Analytics | Weekly volume, strength trend (estimated 1RM), muscle balance, body-weight trend, BMI calculator |
 
 ---
@@ -229,7 +229,7 @@ cd frontend && npm run build && npm start   # serves on port 3000
 | `JWT_REFRESH_SECRET` | yes | 64 hex chars, different | Signs refresh tokens (7 days, HttpOnly cookie) |
 | `PORT` | no | `5001` | API port (default 5001) |
 | `FRONTEND_URL` | no | `http://localhost:3000` | Allowed CORS origin; must match the address the frontend runs on |
-| `OPENAI_API_KEY` | no | `sk-…` | If set, the plan generator lets the model pick among the safe candidates; every pick is still checked. Without it a rule-based picker is used |
+| `OPENAI_API_KEY` | no | `sk-…` | If set, the plan generator and the plateau swap let the model pick among the safe candidates; every pick is still checked. Without it a rule-based picker is used, and everything works the same |
 | `OPENAI_MODEL` | no | `gpt-4o-mini` | Model for the above |
 
 ### `frontend/.env.local`
@@ -280,6 +280,8 @@ Request and response shapes: [docs/api-contracts.md](docs/api-contracts.md). Pos
 | POST | `/sessions/:id/complete` | Save the logged sets and finish |
 | POST | `/sessions/:id/pivot`, `/sessions/:id/pivot/apply` | Quick Pivot: suggest / apply a swap |
 | GET | `/history?weeks=` | Recent workouts with their sets |
+| GET | `/ai/check` | Run the feedback rules and return the pending suggestions |
+| POST | `/ai/proposals/:id/approve`, `/ai/proposals/:id/dismiss` | Apply a suggestion to the upcoming workouts / turn it down |
 
 Validation errors come back as `400 { error, code: "VALIDATION", fields: { field: "CODE" } }`; the frontend translates the codes.
 
@@ -303,7 +305,7 @@ Validation errors come back as `400 { error, code: "VALIDATION", fields: { field
 
 ## Known limitations
 
-- **FR6 adaptive feedback is not wired in yet.** The adaptation engine is in `backend/track-c-reference/` but its routes are not mounted, so the suggestion card on the home screen shows a fixed example.
+- **FR6 only changes upcoming workouts.** An approved suggestion edits scheduled workouts from today on; finished ones are never rewritten. The original Track C code stays in `backend/track-c-reference/` for reference; the running version is `backend/src/services/feedbackEngine.ts` and `adaptationService.ts`.
 - **Exercise videos:** `Exercise.videoUrl` is empty in the seed. The library then opens a YouTube search for the exercise; when a YouTube link is stored, the video plays inside the app.
 - **55 exercises** are seeded (the report targets 100+).
 - **Generating a new plan** keeps the old plan's future workouts in the calendar.

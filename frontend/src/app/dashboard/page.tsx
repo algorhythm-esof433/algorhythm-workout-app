@@ -12,15 +12,44 @@ import type { HistorySession, WorkoutSessionDetail } from "@/lib/tracker/types";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/authContext";
 import { firstName, ProfileCard } from "@/components/profile";
+import { approveProposal, dismissProposal, getProposals, proposalRule, proposalText, type Proposal } from "@/lib/ai";
 
 export default function Home() {
-  const { t, date } = useI18n();
+  const { t, date, num } = useI18n();
   const { user } = useAuth();
   const sessionTitle = useSessionTitle();
-  const [banner, setBanner] = useState(true); // mock until feedbackEngine is wired (GET /api/ai/check)
-  const [done, setDone] = useState(false);
+  // FR6: suggestions from the feedback loop (GET /api/ai/check), one at a time
+  const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   const [history, setHistory] = useState<HistorySession[] | null>(null);
   const [nextDetail, setNextDetail] = useState<WorkoutSessionDetail | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    getProposals().then((p) => { if (alive) setProposals(p); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  async function resolve(p: Proposal, approve: boolean) {
+    setBusy(true);
+    try {
+      if (approve) {
+        const r = await approveProposal(p.id);
+        setDone(t("ai.applied", { n: r.sessionsUpdated }));
+        setReload((x) => x + 1); // the next workout may have fewer sets now
+      } else {
+        await dismissProposal(p.id);
+        setDone(t("ai.dismissed"));
+      }
+      setProposals((list) => list.filter((x) => x.id !== p.id));
+    } catch {
+      setDone(t("ai.failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     let alive = true;
@@ -31,7 +60,7 @@ export default function Home() {
       if (next) { const d = await getSession(next.id); if (alive) setNextDetail(d.data); }
     });
     return () => { alive = false; };
-  }, []);
+  }, [reload]);
 
   const info = useMemo(() => {
     if (!history) return null;
@@ -58,10 +87,11 @@ export default function Home() {
         {user && firstName(user) && <p className="mt-1 text-steel">{t("h.hello")}</p>}
       </div>
       {user && <ProfileCard user={user} />}
-      {banner && (
-        <AdaptationBanner message={t("h.bannerMsg")} onApprove={() => { setBanner(false); setDone(true); }} onDismiss={() => setBanner(false)} />
+      {proposals[0] && (
+        <AdaptationBanner message={proposalText(proposals[0], t, num)} why={proposalRule(proposals[0], t, num)} busy={busy}
+          onApprove={() => resolve(proposals[0]!, true)} onDismiss={() => resolve(proposals[0]!, false)} />
       )}
-      {done && <p role="status" className="text-sm text-steel">{t("h.applied")}</p>}
+      {done && <p role="status" className="text-sm text-steel">{done}</p>}
 
       {info?.next && info.nextDetail && (
         <section className="relative overflow-hidden rounded-2xl bg-ink p-5 text-bone md:p-6">
