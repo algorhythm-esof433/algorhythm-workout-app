@@ -9,6 +9,7 @@ import exerciseRoutes from "./routes/exercise.routes.ts";
 import planRoutes from "./routes/plan.routes.ts";
 import sessionRoutes from "./routes/session.routes.ts";
 import trackerRoutes from "./routes/tracker.routes.ts";
+import aiRoutes from "./routes/ai.routes.ts";
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -32,6 +33,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/exercises", exerciseRoutes);
 app.use("/api/plans", planRoutes);
 app.use("/api/sessions", sessionRoutes);
+app.use("/api/ai", aiRoutes); // FR6 feedback loop: check, approve, dismiss
 app.use("/api", trackerRoutes); // Gym-Floor Tracker: history, last-sets, complete, pivot (after the more specific routers)
 
 app.listen(PORT, () => {

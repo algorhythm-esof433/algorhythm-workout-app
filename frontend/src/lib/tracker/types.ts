@@ -47,6 +47,8 @@ export interface WorkoutSessionDetail {
   scheduledDate: string;
   status: SessionStatus;
   plannedExercises: PlannedExercise[];
+  /** set by an approved FR6 proposal, e.g. "DELOAD:15" (lib/ai.ts adaptationNote) */
+  adaptationNotes?: string | null;
 }
 
 export interface SetLog {

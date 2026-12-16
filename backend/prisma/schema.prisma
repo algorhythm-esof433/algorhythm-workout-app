@@ -46,6 +46,7 @@ model User {
   workoutPlans          WorkoutPlan[]
   workoutSessions       WorkoutSession[]
   metrics               UserMetric[]
+  adaptationProposals   AdaptationProposal[]
 }
 
 model Exercise {
@@ -78,6 +79,7 @@ model WorkoutPlan {
   createdAt   DateTime         @default(now())
 
   sessions    WorkoutSession[]
+  adaptationProposals AdaptationProposal[]
 }
 
 model WorkoutSession {
@@ -134,4 +136,27 @@ model UserMetric {
   estimatedOneRepMax Json?    // e.g., { "Bench Press": 85.0, "Squat": 110.0 }
   fatigueScore       Float?   // 1.0 - 10.0 computed from recent session RPEs
   adaptationAlert    String?  // AI coaching adjustment message
+}
+
+// FR6 closed loop: a change the feedback engine suggests from the logged sessions (services/feedbackEngine.ts).
+// Nothing changes in the plan until the user approves it.
+model AdaptationProposal {
+  id         String      @id @default(uuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId     String
+  plan       WorkoutPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  code       String      // HIGH_FATIGUE | MISSED_STREAK | FAILED_REPS | PLATEAU
+  action     String      // DELOAD | REDUCE_VOLUME | REDUCE_LOAD | SWAP_EXERCISE
+  dedupeKey  String      // the same finding is never proposed twice
+  trigger    String      // rule that fired, in plain words
+  rationale  String
+  params     Json        // e.g. { pct: 15, windowDays: 7 } or { exerciseId, replacementId }
+  evidence   Json        // numbers behind the decision (RPEs, e1RMs, session ids)
+  status     String      @default("PENDING") // PENDING | APPROVED | DISMISSED
+  createdAt  DateTime    @default(now())
+  resolvedAt DateTime?
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, status])
 }

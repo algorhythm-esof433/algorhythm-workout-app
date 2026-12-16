@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeftRight, CalendarDays, Check, ChevronLeft, Flame, Plus, Timer, Trophy } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, Check, ChevronLeft, Flame, Plus, Sparkles, Timer, Trophy } from "lucide-react";
 import MuscleMap from "@/components/viz/MuscleMap";
 import { DemoBadge, EquipmentChip, Ring, useExerciseName, useSessionTitle } from "@/components/viz/bits";
 import SetLoggerRow from "@/components/workout/SetLoggerRow";
@@ -16,6 +16,7 @@ import { addLocalCompleted, clearDraft, loadDraft, saveDraft } from "@/lib/track
 import { avgRpe, bestE1rm, localAdaptationNote, volumeOf } from "@/lib/tracker/metrics";
 import type { Exercise, PivotReason, PivotResult, PlannedExercise, SetLog, Source, WorkoutSessionDetail } from "@/lib/tracker/types";
 import { useI18n } from "@/lib/i18n";
+import { adaptationNote } from "@/lib/ai";
 
 interface Summary {
   durationMin: number; sets: number; volume: number; rpe: number;
@@ -166,6 +167,11 @@ export default function WorkoutPage() {
           <div className="min-w-0">
             <p className="eyebrow text-ember">{t("w.eyebrow")} · {date(session.scheduledDate, { weekday: "long", day: "numeric", month: "long" })}</p>
             <h1 className="mt-1 font-display text-3xl font-bold md:text-4xl">{sessionTitle(session.title)}</h1>
+            {adaptationNote(session.adaptationNotes, t) && (
+              <p className="mt-2 inline-flex items-start gap-1.5 rounded-lg bg-ember/15 px-2.5 py-1.5 text-xs text-white/90">
+                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ember" aria-hidden />{adaptationNote(session.adaptationNotes, t)}
+              </p>
+            )}
           </div>
           <Ring value={totalSets ? doneSets / totalSets : 0} size={84} stroke={8}>
             <span className="text-center font-display text-lg font-bold leading-none tabular-nums">{doneSets}<span className="block text-[10px] font-medium text-white/60">/ {totalSets}</span></span>

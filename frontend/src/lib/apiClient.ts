@@ -25,6 +25,17 @@ export async function api<T>(path: string, opts: RequestInit = {}, retry = true)
     if (path === "/api/users/me" && opts.method === "PATCH") return { user: { ...user, ...JSON.parse(String(opts.body ?? "{}")) } } as T;
     if (path === "/api/users/me") return { user, activePlan: null } as T;
     if (path === "/api/users/me/password") return { ok: true } as T;
+    if (path === "/api/ai/check") {
+      const proposals = sessionStorage.getItem("algorhythm.demoProposal") ? [] : [{
+        id: "demo-p1", code: "HIGH_FATIGUE", action: "DELOAD", params: { pct: 15, sessions: 2, windowDays: 7 },
+        evidence: { avgRpe: [9.5, 9.7] }, trigger: "2 consecutive sessions with average RPE >= 9.5", createdAt: new Date().toISOString(),
+      }];
+      return { proposals } as T;
+    }
+    if (/^\/api\/ai\/proposals\/.+\/(approve|dismiss)$/.test(path)) {
+      sessionStorage.setItem("algorhythm.demoProposal", "done");
+      return (path.endsWith("approve") ? { applied: "DELOAD", sessionsUpdated: 2 } : { dismissed: true }) as T;
+    }
     if (path === "/api/users/onboarding" || path === "/api/plans/generate" || path === "/api/auth/logout" || /^\/api\/sessions\/.+\/reschedule$/.test(path))
       return { ok: true } as T;
   }
