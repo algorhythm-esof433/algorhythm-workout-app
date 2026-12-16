@@ -10,9 +10,12 @@ import { mondayOf } from "@/lib/tracker/demo";
 import { nextSession, streak } from "@/lib/tracker/metrics";
 import type { HistorySession, WorkoutSessionDetail } from "@/lib/tracker/types";
 import { useI18n } from "@/lib/i18n";
+import { useAuth } from "@/lib/authContext";
+import { firstName, ProfileCard } from "@/components/profile";
 
 export default function Home() {
   const { t, date } = useI18n();
+  const { user } = useAuth();
   const sessionTitle = useSessionTitle();
   const [banner, setBanner] = useState(true); // mock until feedbackEngine is wired (GET /api/ai/check)
   const [done, setDone] = useState(false);
@@ -51,8 +54,10 @@ export default function Home() {
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
         <p className="eyebrow text-ember">{t("h.title")}</p>
-        <h1 className="font-display text-3xl font-bold">{t("h.hello")}</h1>
+        <h1 className="font-display text-3xl font-bold">{user && firstName(user) ? t("h.helloName", { name: firstName(user) }) : t("h.hello")}</h1>
+        {user && firstName(user) && <p className="mt-1 text-steel">{t("h.hello")}</p>}
       </div>
+      {user && <ProfileCard user={user} />}
       {banner && (
         <AdaptationBanner message={t("h.bannerMsg")} onApprove={() => { setBanner(false); setDone(true); }} onDismiss={() => setBanner(false)} />
       )}

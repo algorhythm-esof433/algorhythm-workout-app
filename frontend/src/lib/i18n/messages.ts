@@ -365,6 +365,11 @@ export const en = {
   // home + calendar + banner (scaffold pages)
   "h.title": "Home",
   "h.hello": "Ready to train?",
+  "h.helloName": "Hi, {name}",
+  "h.memberSince": "Member since {d}",
+  "h.completeTitle": "Finish setting up your profile",
+  "h.completeText": "Answer four short questions and your first plan is ready.",
+  "h.completeCta": "Set up",
   "h.today": "Next workout",
   "h.start": "Start workout",
   "h.exercises": "{n} exercises",
@@ -756,6 +761,11 @@ export const tr: Record<MessageKey, string> = {
 
   "h.title": "Ana sayfa",
   "h.hello": "Antrenmana hazır mısın?",
+  "h.helloName": "Merhaba, {name}",
+  "h.memberSince": "{d} tarihinden beri üye",
+  "h.completeTitle": "Profilini tamamla",
+  "h.completeText": "Dört kısa soruyu cevapla, ilk planın hemen hazır olsun.",
+  "h.completeCta": "Başla",
   "h.today": "Sıradaki antrenman",
   "h.start": "Antrenmana başla",
   "h.exercises": "{n} egzersiz",

@@ -17,7 +17,10 @@ async function refresh(): Promise<boolean> {
 
 export async function api<T>(path: string, opts: RequestInit = {}, retry = true): Promise<T> {
   if (DEMO) {
-    const user = { id: "demo", email: "demo@algorhythm.app", fullName: "Demo User", experienceLevel: "BEGINNER", goal: "HYPERTROPHY" };
+    const user = {
+      id: "demo", email: "demo@algorhythm.app", fullName: "Demo User", experienceLevel: "BEGINNER", goal: "HYPERTROPHY",
+      age: 24, heightCm: 178, weightKg: 74, availableEquipment: ["DUMBBELL", "BARBELL", "CABLE", "MACHINE"], injuryContraindications: [], daysPerWeek: 3,
+    };
     if (path === "/api/auth/login" || path === "/api/auth/register") return { accessToken: "demo", user } as T;
     if (path === "/api/users/me") return { user, activePlan: null } as T;
     if (path === "/api/users/onboarding" || path === "/api/plans/generate" || path === "/api/auth/logout" || /^\/api\/sessions\/.+\/reschedule$/.test(path))

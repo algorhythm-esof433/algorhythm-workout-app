@@ -18,6 +18,8 @@ interface Ctx {
   login(e: string, p: string): Promise<void>;
   register(e: string, p: string, name: string): Promise<void>;
   logout(): void;
+  /** Reload the profile from GET /api/users/me, e.g. after onboarding. */
+  refresh(): Promise<void>;
 }
 
 const AuthCtx = createContext<Ctx>(null!);
@@ -60,6 +62,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     localStorage.setItem("token", result.accessToken);
     setUser(result.user);
+    // the log-in answer has only id, email and name: fetch the full profile for the screens
+    await refresh().catch(() => {});
+  };
+
+  const refresh = async () => {
+    const data = await api<{ user: User }>("/api/users/me");
+    setUser(data.user);
   };
 
   return (
@@ -72,6 +81,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         register: (email, password, fullName) =>
           auth("/api/auth/register", email, password, fullName),
+
+        refresh,
 
         logout: () => {
           localStorage.removeItem("token");

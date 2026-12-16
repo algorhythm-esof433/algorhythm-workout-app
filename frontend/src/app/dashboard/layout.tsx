@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BookOpen, CalendarDays, ChartNoAxesCombined, Dumbbell, House, LogOut } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
+import { Avatar, displayName } from "@/components/profile";
 import { LanguageToggle, useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n/messages";
 
@@ -22,7 +23,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const r = useRouter();
   useEffect(() => {
-    if (!loading && !user && !process.env.NEXT_PUBLIC_DEMO) r.replace("/login");
+    if (!loading && !user && process.env.NEXT_PUBLIC_DEMO !== "1") r.replace("/login");
   }, [loading, user, r]);
 
   const isActive = (h: string) => (h === "/dashboard" ? path === h : path.startsWith(h.replace(/\/next$/, "")));
@@ -41,7 +42,19 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         ))}
         <div className="mt-auto space-y-4">
           <LanguageToggle />
-          <button onClick={logout} className="flex items-center gap-2 text-left text-sm text-steel hover:text-ink"><LogOut className="h-4 w-4" />{t("nav.logout")}</button>
+          {user && (
+            <div className="flex items-center gap-2.5 rounded-xl border border-line bg-white p-2.5">
+              <Avatar user={user} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">{displayName(user)}</p>
+                <p className="truncate text-xs text-steel">{user.email}</p>
+              </div>
+              <button onClick={logout} className="rounded-md p-1.5 text-steel hover:bg-bone hover:text-ink" aria-label={t("nav.logout")} title={t("nav.logout")}>
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+          {!user && <button onClick={logout} className="flex items-center gap-2 text-left text-sm text-steel hover:text-ink"><LogOut className="h-4 w-4" />{t("nav.logout")}</button>}
         </div>
       </aside>
       <div className="flex-1 overflow-x-hidden">
@@ -49,7 +62,15 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <span className="flex items-center gap-2 font-display text-lg font-bold">
             <span className="grid h-7 w-7 place-items-center rounded-lg bg-ink text-ember"><Dumbbell className="h-3.5 w-3.5" /></span>Algorhythm
           </span>
-          <LanguageToggle />
+          <div className="flex items-center gap-2">
+            <LanguageToggle />
+            {user && (
+              <>
+                <span title={`${displayName(user)} · ${user.email}`}><Avatar user={user} size="sm" /></span>
+                <button onClick={logout} className="rounded-md p-1.5 text-steel hover:bg-bone hover:text-ink" aria-label={t("nav.logout")}><LogOut className="h-4 w-4" /></button>
+              </>
+            )}
+          </div>
         </header>
         <main className="p-4 pb-28 md:p-8 md:pb-10">{children}</main>
       </div>

@@ -46,7 +46,7 @@ const STEPS = [["ob.s1", "ob.s1d"], ["ob.s2", "ob.s2d"], ["ob.s3", "ob.s3d"], ["
 export default function Onboarding() {
   const router = useRouter();
   const { t } = useI18n();
-  const { user, loading } = useAuth();
+  const { user, loading, refresh } = useAuth();
 
   const [step, setStep] = useState(0);
   const [nums, setNums] = useState({ age: "", heightCm: "", weightKg: "" });
@@ -138,6 +138,7 @@ export default function Onboarding() {
       setServer({ form: ae?.status === 401 ? "UNAUTHORIZED" : ae?.code === "NETWORK" ? "NETWORK" : "SERVER" });
       return;
     }
+    void refresh().catch(() => {}); // the dashboard shows the new profile
     try {
       await api("/api/plans/generate", { method: "POST" });
       router.push("/dashboard/calendar");
