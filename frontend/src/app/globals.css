@@ -1,26 +1,79 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Algorhythm design tokens (Tailwind v4). Same palette the scaffold used with v3,
+   plus "ember" and "lime" accents taken from the project presentations. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-bone: #f2f3ef;
+  --color-ink: #15181c;
+  --color-ink-2: #1f242a;
+  --color-steel: #5b636b;
+  --color-line: #d9dcd5;
+  --color-cobalt: #2b4dff;
+  --color-rust: #c2410c;
+  --color-ember: #ff6a13;
+  --color-lime: #c6f432;
+  --color-mint: #16a34a;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-grotesk), system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  @apply bg-bone font-sans text-ink antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid #2b4dff;
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-ink px-4 py-3 text-sm font-semibold text-bone transition active:scale-[.98] disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-line px-4 py-3 text-sm font-semibold transition active:scale-[.98];
+  }
+  .btn-ember {
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-ember px-4 py-3 text-sm font-semibold text-ink transition active:scale-[.98] disabled:opacity-50;
+  }
+  .field {
+    @apply w-full rounded-md border border-line bg-white px-3 py-3 text-base;
+  }
+  .pill {
+    @apply rounded-full border border-line bg-white px-4 py-2 text-sm transition;
+  }
+  .pill[aria-pressed="true"] {
+    @apply border-cobalt bg-cobalt text-white;
+  }
+  .card {
+    @apply rounded-xl border border-line bg-white;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold tracking-[0.14em] uppercase;
+  }
+}
+
+/* hide number spinners on the gym-floor inputs */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+@keyframes pop {
+  0% { transform: scale(0.9); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.animate-pop {
+  animation: pop 0.18s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }
