@@ -20,18 +20,19 @@ export const approveProposal = (id: string) =>
 export const dismissProposal = (id: string) => api(`/api/ai/proposals/${encodeURIComponent(id)}/dismiss`, { method: "POST" });
 
 type T = (k: MessageKey, v?: Record<string, string | number>) => string;
+type Num = (n: number, digits?: number) => string;
 
 /** The question shown on the home screen. */
-export function proposalText(p: Proposal, t: T) {
+export function proposalText(p: Proposal, t: T, num: Num) {
   const v = {
     n: p.params.missed ?? p.params.sessions ?? 2, pct: p.params.pct ?? 0,
-    rpe: (p.evidence.avgRpe ?? []).join(" / "), ex: p.params.exerciseName ?? "", to: p.params.replacementName ?? "",
+    rpe: (p.evidence.avgRpe ?? []).map((r) => num(r, 1)).join(" / "), ex: p.params.exerciseName ?? "", to: p.params.replacementName ?? "",
   };
   return t(`ai.${p.code}` as MessageKey, v);
 }
 
 /** The rule that fired, for the "Why?" line. */
-export const proposalRule = (p: Proposal, t: T) => t(`ai.rule.${p.code}` as MessageKey, { gain: p.evidence.gainPct ?? 0 });
+export const proposalRule = (p: Proposal, t: T, num: Num) => t(`ai.rule.${p.code}` as MessageKey, { gain: num(p.evidence.gainPct ?? 0, 1) });
 
 /** WorkoutSession.adaptationNotes is "ACTION:pct:exercise:replacement" (set when a proposal is approved). */
 export function adaptationNote(note: string | null | undefined, t: T) {

@@ -17,6 +17,13 @@ Protected routes require header: `Authorization: Bearer <accessToken>`
 - GET /api/sessions/calendar?start=YYYY-MM-DD&end=YYYY-MM-DD (Protected) -> 200: { sessions }
 - POST /api/sessions/:id/complete (Protected) -> Body: { logs: [{ exerciseId, setNumber, actualWeight, actualReps, actualRpe }] } -> 200: { session, adaptationNotes }
 
+## 3b. Adaptive feedback, FR6 (works without an OpenAI key)
+- GET /api/ai/check (Protected) -> 200: { proposals: [{ id, code, action, trigger, rationale, params, evidence, status, createdAt }] }
+  - Runs the rules on the active plan and stores each new finding once. code: HIGH_FATIGUE | MISSED_STREAK | FAILED_REPS | PLATEAU; action: DELOAD | REDUCE_VOLUME | REDUCE_LOAD | SWAP_EXERCISE
+- POST /api/ai/proposals/:id/approve (Protected) -> 200: { applied, sessionsUpdated } | 404 (not yours) | 409 { code: "ALREADY_RESOLVED" }
+  - Changes only SCHEDULED sessions from today on and writes WorkoutSession.adaptationNotes, e.g. "DELOAD:15"
+- POST /api/ai/proposals/:id/dismiss (Protected) -> 200: { dismissed: true } | 404 | 409
+
 ## 4. Gym-Floor Tracker, Exercise Library & Analytics (frontend: Gym-Floor Tracker & Analytics UI)
 The screens `/dashboard`, `/dashboard/calendar`, `/dashboard/workout/[id]`, `/dashboard/library` and `/dashboard/analytics`
 call the endpoints below (client code: `frontend/src/lib/tracker/api.ts`). If the backend cannot be reached, or

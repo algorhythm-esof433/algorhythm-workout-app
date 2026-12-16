@@ -15,7 +15,7 @@ import { firstName, ProfileCard } from "@/components/profile";
 import { approveProposal, dismissProposal, getProposals, proposalRule, proposalText, type Proposal } from "@/lib/ai";
 
 export default function Home() {
-  const { t, date } = useI18n();
+  const { t, date, num } = useI18n();
   const { user } = useAuth();
   const sessionTitle = useSessionTitle();
   // FR6: suggestions from the feedback loop (GET /api/ai/check), one at a time
@@ -88,7 +88,7 @@ export default function Home() {
       </div>
       {user && <ProfileCard user={user} />}
       {proposals[0] && (
-        <AdaptationBanner message={proposalText(proposals[0], t)} why={proposalRule(proposals[0], t)} busy={busy}
+        <AdaptationBanner message={proposalText(proposals[0], t, num)} why={proposalRule(proposals[0], t, num)} busy={busy}
           onApprove={() => resolve(proposals[0]!, true)} onDismiss={() => resolve(proposals[0]!, false)} />
       )}
       {done && <p role="status" className="text-sm text-steel">{done}</p>}
