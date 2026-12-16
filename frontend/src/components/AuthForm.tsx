@@ -5,9 +5,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, ArrowRight, Check, Dumbbell, Eye, EyeOff, Lock, Mail, ShieldCheck, Trophy, User } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, Eye, EyeOff, Lock, Mail, ShieldCheck, Trophy, User } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
 import { ApiError } from "@/lib/apiClient";
+import { DarkBackdrop, Logo } from "@/components/brand";
 import { LanguageToggle, useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
@@ -251,26 +252,13 @@ function TextField({ label, icon, error, valid, input, inputRef, right, extra }:
   );
 }
 
-function Logo({ small = false, dark = false }: { small?: boolean; dark?: boolean }) {
-  return (
-    <span className={`inline-flex items-center gap-2 font-display font-bold ${small ? "text-lg" : "text-xl"} ${dark ? "text-bone" : "text-ink"}`}>
-      <span className={`grid place-items-center rounded-lg ${dark ? "bg-ember text-ink" : "bg-ink text-ember"} ${small ? "h-7 w-7" : "h-9 w-9"}`}>
-        <Dumbbell className={small ? "h-3.5 w-3.5" : "h-4 w-4"} />
-      </span>
-      Algorhythm
-    </span>
-  );
-}
-
 /** Left half on large screens: brand, a small preview of the app and three promises. */
 function BrandPanel() {
   const { t } = useI18n();
   const bars = [38, 52, 47, 61, 58, 72, 69, 84];
   return (
     <aside className="relative hidden overflow-hidden bg-ink text-bone lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-between lg:gap-8 lg:p-10 xl:p-12">
-      <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-ember/25 blur-3xl" aria-hidden />
-      <div className="pointer-events-none absolute -bottom-32 right-0 h-96 w-96 rounded-full bg-cobalt/25 blur-3xl" aria-hidden />
-      <div className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(#fff_1px,transparent_1px),linear-gradient(90deg,#fff_1px,transparent_1px)] [background-size:44px_44px]" aria-hidden />
+      <DarkBackdrop />
 
       <div className="relative"><Link href="/"><Logo dark /></Link></div>
 

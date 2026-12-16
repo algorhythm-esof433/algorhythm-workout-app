@@ -59,3 +59,41 @@ export function passwordScore(v: string) {
   if (/[^\p{L}\d]/u.test(v) || (/\p{Lu}/u.test(v) && /\p{Ll}/u.test(v))) s++;
   return Math.min(4, s);
 }
+
+// ---- onboarding: same limits as backend/src/routes/user.routes.ts ----
+export const ONBOARDING_LIMITS = {
+  age: { min: 13, max: 100 },
+  heightCm: { min: 100, max: 250 },
+  weightKg: { min: 30, max: 300 },
+  days: { min: 2, max: 6 },
+} as const;
+
+/** Reads "72,5" or "72.5" as 72.5; empty or not a number gives null. */
+export function parseNum(v: string): number | null {
+  const s = v.trim().replace(",", ".");
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function checkAge(v: string) {
+  const n = parseNum(v);
+  if (n === null) return v.trim() ? "AGE_INT" : "AGE_REQUIRED";
+  if (!Number.isInteger(n)) return "AGE_INT";
+  if (n < ONBOARDING_LIMITS.age.min || n > ONBOARDING_LIMITS.age.max) return "AGE_RANGE";
+  return null;
+}
+
+export function checkHeight(v: string) {
+  const n = parseNum(v);
+  if (n === null) return "HEIGHT_REQUIRED";
+  if (n < ONBOARDING_LIMITS.heightCm.min || n > ONBOARDING_LIMITS.heightCm.max) return "HEIGHT_RANGE";
+  return null;
+}
+
+export function checkWeight(v: string) {
+  const n = parseNum(v);
+  if (n === null) return "WEIGHT_REQUIRED";
+  if (n < ONBOARDING_LIMITS.weightKg.min || n > ONBOARDING_LIMITS.weightKg.max) return "WEIGHT_RANGE";
+  return null;
+}
