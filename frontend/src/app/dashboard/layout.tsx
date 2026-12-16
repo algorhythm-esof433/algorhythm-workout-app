@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BookOpen, CalendarDays, ChartNoAxesCombined, Dumbbell, House, LogOut, UserPen } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
+import LogoutDialog from "@/components/LogoutDialog";
 import { Avatar, displayName } from "@/components/profile";
 import { LanguageToggle, useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -26,6 +27,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     if (!loading && !user && process.env.NEXT_PUBLIC_DEMO !== "1") r.replace("/login");
   }, [loading, user, r]);
 
+  const [askLogout, setAskLogout] = useState(false);
+  const closeLogout = useCallback(() => setAskLogout(false), []);
   const isActive = (h: string) => (h === "/dashboard" ? path === h : path.startsWith(h.replace(/\/next$/, "")));
 
   return (
@@ -47,7 +50,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </Link>
         <div className="mt-auto space-y-4">
           <LanguageToggle />
-          <button onClick={logout} className="flex items-center gap-2 text-left text-sm text-steel hover:text-ink"><LogOut className="h-4 w-4" />{t("nav.logout")}</button>
+          <button type="button" onClick={() => setAskLogout(true)}
+            className="flex w-full items-center gap-3 rounded-lg border border-rust/25 bg-rust/5 px-3 py-2.5 text-sm font-semibold text-rust transition hover:border-rust hover:bg-rust hover:text-white">
+            <LogOut className="h-4 w-4" aria-hidden />{t("nav.logout")}
+          </button>
         </div>
       </aside>
       <div className="flex-1 overflow-x-hidden">
@@ -60,7 +66,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             {user && (
               <>
                 <Link href="/dashboard/profile" aria-label={`${t("pr.title")}: ${displayName(user)}`}><Avatar user={user} size="sm" /></Link>
-                <button onClick={logout} className="rounded-md p-1.5 text-steel hover:bg-bone hover:text-ink" aria-label={t("nav.logout")}><LogOut className="h-4 w-4" /></button>
+                <button type="button" onClick={() => setAskLogout(true)} className="grid h-8 w-8 place-items-center rounded-full bg-rust/10 text-rust hover:bg-rust hover:text-white" aria-label={t("nav.logout")}><LogOut className="h-4 w-4" /></button>
               </>
             )}
           </div>
@@ -75,6 +81,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </Link>
         ))}
       </nav>
+      {askLogout && <LogoutDialog onCancel={closeLogout} onConfirm={logout} />}
     </div>
   );
 }
