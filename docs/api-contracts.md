@@ -53,7 +53,7 @@ Quick Pivot (FR5), in `backend/src/routes/tracker.routes.ts`:
   -> 404 { code: "NO_MATCH" } when nothing safe fits; 409 { code: "SESSION_COMPLETED" }
   Candidates: same primary muscle, equipment the user has (bodyweight always), none of the user's injuryContraindications;
   "Equipment taken" needs other equipment, "Joint discomfort" needs a movement without the current one's contraindications.
-  Ranked by cosine similarity of Exercise.featureVector (or of muscles + movement pattern + difficulty). Nothing is saved.
+  Ranked by cosine similarity: half Exercise.featureVector, half a vector of muscles + movement pattern + difficulty. Nothing is saved.
 - POST /api/sessions/:id/pivot/apply  Body: { sessionExerciseId, exerciseId } -> 200: { plannedExercise }
   Saves the picked swap on the PlannedExercise, so the session still shows it after a reload.
   `ai.routes.ts` (Track C) has its own /pivot; if it is mounted later, keep only one of the two.

@@ -130,15 +130,19 @@ const cosine = (a: number[], b: number[]) => {
   for (let i = 0; i < a.length; i++) { dot += a[i]! * b[i]!; na += a[i]! ** 2; nb += b[i]! ** 2; }
   return na && nb ? dot / Math.sqrt(na * nb) : 0;
 };
-// The seed stores a feature vector per exercise; when two vectors do not line up, build a small one:
-// muscles (primary 1, secondary 0.5), movement pattern, difficulty.
-function vectors(a: Ex, b: Ex): [number[], number[]] {
-  if (a.featureVector.length && a.featureVector.length === b.featureVector.length) return [a.featureVector, b.featureVector];
+// Structural vector: muscles (primary 1, secondary 0.5), movement pattern, difficulty.
+function structural(a: Ex, b: Ex): [number[], number[]] {
   const keys = [...new Set([a.primaryMuscle, b.primaryMuscle, ...a.secondaryMuscles, ...b.secondaryMuscles, `P:${a.movementPattern}`, `P:${b.movementPattern}`])];
   const vec = (e: Ex) => [...keys.map((k) => (k === e.primaryMuscle ? 1 : k === `P:${e.movementPattern}` ? 1 : e.secondaryMuscles.includes(k) ? 0.5 : 0)), e.difficultyTier / 3];
   return [vec(a), vec(b)];
 }
-const score = (a: Ex, b: Ex) => Math.round(cosine(...vectors(a, b)) * 100) / 100;
+// Half the seed's feature vector (when both have one of the same size), half the structural vector,
+// so two movements for the same muscle still differ by pattern and difficulty.
+const score = (a: Ex, b: Ex) => {
+  const s = cosine(...structural(a, b));
+  const f = a.featureVector.length && a.featureVector.length === b.featureVector.length ? cosine(a.featureVector, b.featureVector) : s;
+  return Math.round(((s + f) / 2) * 100) / 100;
+};
 
 async function ownedOpenSession(userId: string, sessionId: string) {
   return prisma.workoutSession.findFirst({
