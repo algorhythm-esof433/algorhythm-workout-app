@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { BookOpen, CalendarDays, ChartNoAxesCombined, Dumbbell, House, LogOut } from "lucide-react";
+import { BookOpen, CalendarDays, ChartNoAxesCombined, Dumbbell, House, LogOut, UserPen } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
 import { Avatar, displayName } from "@/components/profile";
 import { LanguageToggle, useI18n } from "@/lib/i18n";
@@ -40,24 +40,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <Icon className="h-4 w-4" aria-hidden />{t(k)}
           </Link>
         ))}
+        <span className="my-2 border-t border-line" aria-hidden />
+        <Link href="/dashboard/profile" aria-current={isActive("/dashboard/profile") ? "page" : undefined}
+          className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${isActive("/dashboard/profile") ? "bg-ink font-semibold text-bone" : "text-steel hover:bg-bone hover:text-ink"}`}>
+          <UserPen className="h-4 w-4" aria-hidden />{t("pr.edit")}
+        </Link>
         <div className="mt-auto space-y-4">
           <LanguageToggle />
-          {user && (
-            <div className="flex items-center gap-2.5 rounded-xl border border-line bg-white p-2.5">
-              <Link href="/dashboard/profile" aria-current={path === "/dashboard/profile" ? "page" : undefined} title={t("pr.edit")}
-                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-0.5 hover:bg-bone">
-                <Avatar user={user} size="sm" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{displayName(user)}</span>
-                  <span className="block truncate text-xs text-steel">{user.email}</span>
-                </span>
-              </Link>
-              <button onClick={logout} className="rounded-md p-1.5 text-steel hover:bg-bone hover:text-ink" aria-label={t("nav.logout")} title={t("nav.logout")}>
-                <LogOut className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-          {!user && <button onClick={logout} className="flex items-center gap-2 text-left text-sm text-steel hover:text-ink"><LogOut className="h-4 w-4" />{t("nav.logout")}</button>}
+          <button onClick={logout} className="flex items-center gap-2 text-left text-sm text-steel hover:text-ink"><LogOut className="h-4 w-4" />{t("nav.logout")}</button>
         </div>
       </aside>
       <div className="flex-1 overflow-x-hidden">
