@@ -2,7 +2,7 @@
 // Every call tries the real endpoint first (see docs/api-contracts.md §4). If the backend
 // is not running, or NEXT_PUBLIC_DEMO=1, it falls back to demo data and reports
 // source: "demo", so the UI can show a small "demo data" badge.
-import { api } from "@/lib/apiClient";
+import { api, ApiError } from "@/lib/apiClient";
 import { CATALOG, registerExercises } from "./catalog";
 import { demoHistory, demoMetrics, demoPivot, demoSession, lastSetsFrom } from "./demo";
 import { mergeHistory } from "./store";
@@ -134,7 +134,11 @@ export async function pivotExercise(sessionId: string, sessionExerciseId: string
     try {
       const raw = await api<RawPivot>(`/api/sessions/${encodeURIComponent(sessionId)}/pivot`, { method: "POST", body: JSON.stringify({ sessionExerciseId, reason }) });
       return { data: normalizePivot(raw), source: "api" };
-    } catch { /* fall through to the local ranking */ }
+    } catch (e) {
+      // the backend looked and found nothing safe: say so rather than guess in the browser
+      if (e instanceof ApiError && e.status === 404 && e.code === "NO_MATCH") return { data: { action: "SWAP", alternatives: [] }, source: "api" };
+      /* otherwise fall through to the local ranking */
+    }
   }
   const fromCatalog = CATALOG.some((e) => e.id === current.id);
   const pool = fromCatalog ? CATALOG : await fetchLibrary().catch(() => CATALOG);
