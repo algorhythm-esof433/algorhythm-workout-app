@@ -9,7 +9,6 @@ import exerciseRoutes from "./routes/exercise.routes.ts";
 import planRoutes from "./routes/plan.routes.ts";
 import sessionRoutes from "./routes/session.routes.ts";
 
-
 const app = express();
 const PORT = process.env.PORT || 5001;
 

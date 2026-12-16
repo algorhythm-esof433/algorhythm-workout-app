@@ -1,126 +1,187 @@
-// Pipeline: cosine pre-filter -> (optional) LLM picks from allowed IDs only -> guardrails.
-import {
-  COMPOUND, FULL, LOWER, UPPER, levelNum, targetVector, topExercises, type Level,
-} from "./similarityService.ts";
-import { applyGuardrails, checkRecovery, type PlanItem } from "./guardrailService.ts";
+import { z } from 'zod';
+import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
+import { prisma } from '../config/db';
+import { openai, MODEL } from '../config/openai';
+import { AiUserProfile, ExerciseRow, GuardrailCheck, MicrocyclePlan, PlannedExercise, ScoredExercise, Tier, Goal } from '../types/ai';
+import { selectCandidates } from './similarityService';
+import { applyGuardrails } from './guardrailService';
 
-export interface Ex { id: string; name: string; primaryMuscle: string; equipment: string; difficultyTier: number; movementPattern: string; contraindications: string[] }
-export interface PlanUser { experienceLevel: Level; goal: string; availableEquipment: string[]; injuryContraindications: string[]; daysPerWeek: number }
-export interface PlannedSession { title: string; date: Date; items: PlanItem[] }
+const MAX_ATTEMPTS = 3;
 
-type Group = "UPPER" | "LOWER" | "FULL";
-const TEMPLATES: Record<number, [string, Group, number][]> = {
-  2: [["Full Body A", "FULL", 0], ["Full Body B", "FULL", 3]],
-  3: [["Full Body A", "FULL", 0], ["Full Body B", "FULL", 2], ["Full Body C", "FULL", 4]],
-  4: [["Upper Body A", "UPPER", 0], ["Lower Body A", "LOWER", 1], ["Upper Body B", "UPPER", 3], ["Lower Body B", "LOWER", 4]],
-  5: [["Upper Body A", "UPPER", 0], ["Lower Body A", "LOWER", 1], ["Upper Body B", "UPPER", 2], ["Lower Body B", "LOWER", 3], ["Upper Body C", "UPPER", 4]],
-  6: [["Upper Body A", "UPPER", 0], ["Lower Body A", "LOWER", 1], ["Upper Body B", "UPPER", 2], ["Lower Body B", "LOWER", 3], ["Upper Body C", "UPPER", 4], ["Lower Body C", "LOWER", 5]],
-};
-const GOAL: Record<string, [string, number, number]> = {
-  STRENGTH: ["4-6", 150, 8.5], HYPERTROPHY: ["8-12", 90, 8], ENDURANCE: ["12-15", 60, 7.5],
-  WEIGHT_LOSS: ["10-15", 60, 7.5], GENERAL_FITNESS: ["8-12", 75, 7.5],
-};
-const WEEKS = 4;
-
-async function llmSelect(sessions: { title: string; cands: Ex[] }[], count: number): Promise<string[][] | null> {
-  const key = process.env.OPENAI_API_KEY;
-  if (!key || key.startsWith("sk-replace")) return null;
-  try {
-    const allIds = [...new Set(sessions.flatMap((s) => s.cands.map((c) => c.id)))];
-    const schema = {
-      type: "object", additionalProperties: false, required: ["sessions"],
-      properties: { sessions: { type: "array", items: { type: "object", additionalProperties: false, required: ["exerciseIds"],
-        properties: { exerciseIds: { type: "array", items: { type: "string", enum: allIds } } } } } },
-    };
-    const prompt = `Choose ${count} exercises for each session, only from its candidate list. Prefer variety across muscles, compounds first.\n` +
-      sessions.map((s, i) => `Session ${i} (${s.title}): ` + s.cands.map((c) => `${c.id}=${c.name}`).join("; ")).join("\n");
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST", signal: AbortSignal.timeout(15000),
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: process.env.OPENAI_MODEL ?? "gpt-4o-mini", messages: [{ role: "user", content: prompt }],
-        response_format: { type: "json_schema", json_schema: { name: "plan", strict: true, schema } } }),
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "") as { sessions: { exerciseIds: string[] }[] };
-    if (parsed.sessions.length !== sessions.length) return null;
-    const out: string[][] = [];
-    for (let i = 0; i < sessions.length; i++) {
-      const allowed = new Set(sessions[i]!.cands.map((c) => c.id));
-      const ids = [...new Set(parsed.sessions[i]!.exerciseIds)];
-      if (ids.length < 3 || ids.some((id) => !allowed.has(id))) return null; // unverified ID: reject everything
-      out.push(ids.slice(0, count));
-    }
-    return out;
-  } catch { return null; }
+/* ───────── STAGE 2 – strict JSON Schema (IDs are an ENUM of the pre-filtered set) ───────── */
+export function buildPlanJsonSchema(allowedIds: number[], allowedDays: number[]) {
+  return {
+    type: 'object', additionalProperties: false, required: ['rationale', 'sessions'],
+    properties: {
+      rationale: { type: 'string' },
+      sessions: {
+        type: 'array',
+        items: {
+          type: 'object', additionalProperties: false, required: ['dayOfWeek', 'title', 'focus', 'exercises'],
+          properties: {
+            dayOfWeek: { type: 'integer', enum: allowedDays },
+            title: { type: 'string' },
+            focus: { type: 'string' },
+            exercises: {
+              type: 'array',
+              items: {
+                type: 'object', additionalProperties: false,
+                required: ['exerciseId', 'sets', 'repsMin', 'repsMax', 'restSeconds'],
+                properties: {
+                  exerciseId: { type: 'integer', enum: allowedIds },
+                  sets: { type: 'integer' }, repsMin: { type: 'integer' },
+                  repsMax: { type: 'integer' }, restSeconds: { type: 'integer' },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  } as const;
 }
 
-export async function buildPlan(user: PlanUser, all: Ex[]) {
-  const level = user.experienceLevel, log: string[] = [];
-  const days = Math.min(6, Math.max(2, user.daysPerWeek));
-  const tpl = TEMPLATES[days]!;
-  const have = new Set(["BODYWEIGHT", ...user.availableEquipment]);
-  const pool = all.filter((e) => have.has(e.equipment) && e.difficultyTier <= levelNum[level] &&
-    !e.contraindications.some((c) => user.injuryContraindications.includes(c)));
-  log.push(`Pre-filter: ${pool.length} of ${all.length} exercises match equipment, level and injuries`);
+// Second line of defence: Zod re-validates what came back (never trust the wire)
+const PlanZ = z.object({
+  rationale: z.string(),
+  sessions: z.array(z.object({
+    dayOfWeek: z.number().int(), title: z.string(), focus: z.string(),
+    exercises: z.array(z.object({
+      exerciseId: z.number().int(), sets: z.number().int(), repsMin: z.number().int(),
+      repsMax: z.number().int(), restSeconds: z.number().int(),
+    })),
+  })),
+});
 
-  const count = level === "BEGINNER" ? 5 : 6;
-  const specs = tpl.map(([title, group]) => {
-    const muscles = group === "UPPER" ? UPPER : group === "LOWER" ? LOWER : FULL;
-    const target = targetVector({ equipment: user.availableEquipment, level, goal: user.goal }, muscles);
-    const ranked = topExercises(pool.filter((e) => muscles.includes(e.primaryMuscle)), target, 25);
-    return { title, muscles, ranked, cands: ranked.map((r) => r.e), variant: "ABC".indexOf(title.slice(-1)) };
+const SYSTEM_PROMPT = `You are a strength-training programmer. Design ONE training week (a microcycle).
+Rules:
+- Use ONLY exercise IDs from the provided candidate list.
+- Use at most the requested number of training days, and only the allowed days.
+- Never train the same primary muscle on consecutive days.
+- Match sets/reps/rest to the user's goal and experience. Keep each session 4-7 exercises.
+- "rationale", "title" and "focus" must be short, plain training descriptions. Do NOT give medical advice, diagnoses or guarantees.`;
+
+function userPrompt(p: AiUserProfile, c: ScoredExercise[]) {
+  return JSON.stringify({
+    athlete: { goal: p.goal, experience: p.experience, trainingDaysPerWeek: p.daysPerWeek, allowedDays: p.availableDays },
+    candidateExercises: c.map(({ exercise: e, score }) => ({
+      id: e.id, name: e.name, primary: e.primaryMuscle, secondary: e.secondaryMuscles,
+      equipment: e.equipment, pattern: e.movementPattern, difficulty: e.difficulty, match: +score.toFixed(3),
+    })),
   });
+}
 
-  let picks: Ex[][] = specs.map((s) => {
-    const used = new Set<string>(), out: Ex[] = [];
-    for (let pass = 0; pass < 2; pass++)
-      for (const m of s.muscles) {
-        if (out.length >= count) break;
-        const list = s.cands.filter((e) => e.primaryMuscle === m);
-        const e = list[(s.variant + pass) % Math.max(list.length, 1)];
-        if (e && !used.has(e.id)) { used.add(e.id); out.push(e); }
-      }
-    return out;
-  });
-  const llm = await llmSelect(specs.map((s) => ({ title: s.title, cands: s.cands })), count);
-  if (llm) {
-    const byId = new Map(all.map((e) => [e.id, e]));
-    picks = llm.map((ids) => ids.map((id) => byId.get(id)!));
-    log.push("LLM selection accepted: JSON schema valid and every exercise ID verified against the database");
-  } else log.push("Deterministic selection used (no LLM key, or the LLM response failed verification)");
+export class PlanGenerationError extends Error {
+  constructor(public issues: string[]) { super(`AI plan failed validation after ${MAX_ATTEMPTS} attempts: ${issues.join(' | ')}`); }
+}
 
-  if (picks.some((p) => p.length < 3)) throw new Error("Not enough exercises match your equipment and injuries.");
-  const [reps, rest, rpe] = GOAL[user.goal] ?? GOAL.GENERAL_FITNESS!;
-  const templatesItems = picks.map((list, i) => {
-    const sorted = [...list].sort((a, b) => Number(COMPOUND.has(b.movementPattern)) - Number(COMPOUND.has(a.movementPattern)));
-    const items: PlanItem[] = sorted.map((e, k) => ({
-      exerciseId: e.id, primaryMuscle: e.primaryMuscle, reps, rest, rpe,
-      sets: (level === "ADVANCED" ? 4 : 3) + (level === "INTERMEDIATE" && k === 0 ? 1 : 0),
-    }));
-    applyGuardrails(specs[i]!.title, items, level, log);
-    return items;
-  });
+export async function generateMicrocycle(profile: AiUserProfile, candidates: ScoredExercise[]) {
+  const exMap = new Map<number, ExerciseRow>(candidates.map((c) => [c.exercise.id, c.exercise]));
+  const schema = buildPlanJsonSchema([...exMap.keys()], profile.availableDays);
+  const messages: ChatCompletionMessageParam[] = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'user', content: userPrompt(profile, candidates) },
+  ];
+  const t0 = Date.now();
+  let issues: string[] = [];
 
-  const cycle = tpl.map(([title, , off], i) => ({ title, day: off, muscles: [...new Set(templatesItems[i]!.map((x) => x.primaryMuscle))] }));
-  cycle.push(...cycle.slice(0, 1).map((c) => ({ ...c, title: c.title + " (next week)", day: c.day + 7 })));
-  const recoveryOk = checkRecovery(cycle, log);
-
-  const now = new Date();
-  const mon = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 6) % 7), 12);
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const sessions: PlannedSession[] = [];
-  for (let w = 0; w < WEEKS; w++)
-    tpl.forEach(([title, , off], i) => {
-      const date = new Date(mon + (w * 7 + off) * 86400000);
-      if (date.getTime() < today) return;
-      const deload = w === WEEKS - 1;
-      const items = templatesItems[i]!.map((x) => ({ ...x, sets: deload ? Math.max(2, x.sets - 1) : x.sets, rpe: deload ? x.rpe - 1 : x.rpe }));
-      sessions.push({ title: deload ? `${title} (deload)` : title, date, items });
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const res = await openai.chat.completions.create({
+      model: MODEL, temperature: 0.4, messages,
+      response_format: { type: 'json_schema', json_schema: { name: 'microcycle_plan', strict: true, schema: schema as any } },
     });
+    const msg = res.choices[0].message;
+    if (msg.refusal) throw new PlanGenerationError([`Model refusal: ${msg.refusal}`]);
 
-  const rationale = `${days}-day ${user.goal.toLowerCase().replace("_", " ")} plan for a ${level.toLowerCase()} lifter. ` +
-    `Exercises ranked by cosine similarity, restricted to your equipment, level and injuries. Week ${WEEKS} is a deload. ` +
-    `Recovery check: ${recoveryOk ? "passed" : "warnings logged"}.`;
-  return { days, sessions, rationale, log, usedLlm: Boolean(llm) };
+    let parsed: MicrocyclePlan;
+    try { parsed = PlanZ.parse(JSON.parse(msg.content ?? '')); }
+    catch (e) { issues = [`Schema/Zod validation failed: ${(e as Error).message}`]; continue; }
+
+    const g = applyGuardrails(parsed, {
+      tier: profile.experience, goal: profile.goal, exercises: exMap,
+      daysPerWeek: profile.daysPerWeek, availableDays: profile.availableDays,
+    });
+    if (g.passed) {
+      return { plan: g.plan, checks: g.checks, attempts: attempt, latencyMs: Date.now() - t0 };
+    }
+    issues = g.issues;
+    messages.push({ role: 'assistant', content: msg.content ?? '' });
+    messages.push({ role: 'user', content: `Your plan violated these rules, fix them and return the full plan again:\n- ${issues.join('\n- ')}` });
+  }
+  throw new PlanGenerationError(issues);
+}
+
+/* ───────── Deterministic periodisation: 1 microcycle → N weeks ───────── */
+const WEEK_MODS = [
+  { mult: 1.0, rpe: 7.0 }, { mult: 1.0, rpe: 7.5 }, { mult: 1.0, rpe: 8.0 }, { mult: 0.7, rpe: 6.0 }, // week 4 = planned deload
+];
+const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
+function nextMonday(from: Date) {
+  const d = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()));
+  const dow = d.getUTCDay() || 7;                 // 1..7
+  return addDays(d, dow === 1 ? 0 : 8 - dow);
+}
+
+export function expandMesocycle(plan: MicrocyclePlan, weeks: number, tier: Tier, startDate = new Date()) {
+  const monday = nextMonday(startDate);
+  const out: { weekNumber: number; scheduledDate: Date; title: string; focus: string; exercises: PlannedExercise[] }[] = [];
+  for (let w = 1; w <= weeks; w++) {
+    const mod = WEEK_MODS[(w - 1) % WEEK_MODS.length];
+    for (const s of plan.sessions) {
+      out.push({
+        weekNumber: w,
+        scheduledDate: addDays(monday, (w - 1) * 7 + (s.dayOfWeek - 1)),
+        title: s.title, focus: s.focus,
+        exercises: s.exercises.map((e) => ({
+          ...e,
+          sets: mod.mult === 1 ? e.sets : Math.max(2, Math.round(e.sets * mod.mult)),
+          targetRpe: Math.min(mod.rpe, tier === 'beginner' ? 8 : 9),
+        })),
+      });
+    }
+  }
+  return out;
+}
+
+/* ───────── Orchestrator used by POST /api/plans/generate ───────── */
+export async function generateAndSavePlan(userId: number, weeks = 4) {
+  const prof = await prisma.userProfile.findUnique({ where: { userId } });
+  if (!prof) throw new Error('Complete onboarding before generating a plan');
+  const profile: AiUserProfile = {
+    goal: prof.goal as Goal, experience: prof.experience as Tier, equipment: prof.equipment,
+    daysPerWeek: prof.daysPerWeek, availableDays: prof.availableDays, age: prof.age,
+  };
+
+  const all = (await prisma.exercise.findMany()) as ExerciseRow[];
+  const candidates = selectCandidates(all, profile);                         // STAGE 1
+  const { plan, checks, attempts, latencyMs } = await generateMicrocycle(profile, candidates); // STAGE 2 + 3
+  const sessions = expandMesocycle(plan, weeks, profile.experience);
+
+  const saved = await prisma.$transaction(async (tx) => {
+    await tx.workoutPlan.updateMany({ where: { userId, status: 'ACTIVE' }, data: { status: 'ARCHIVED' } });
+    const p = await tx.workoutPlan.create({ data: { userId, weeks, status: 'ACTIVE' } });
+    for (const s of sessions) {
+      await tx.workoutSession.create({
+        data: {
+          planId: p.id, weekNumber: s.weekNumber, scheduledDate: s.scheduledDate, title: s.title, focus: s.focus,
+          exercises: { create: s.exercises.map((e, i) => ({
+            exerciseId: e.exerciseId, orderIndex: i, targetSets: e.sets, repsMin: e.repsMin,
+            repsMax: e.repsMax, restSeconds: e.restSeconds, targetRpe: e.targetRpe,
+          })) },
+        },
+      });
+    }
+    await tx.aiDecisionLog.create({
+      data: {
+        userId, planId: p.id, kind: 'PLAN_GENERATION',
+        payload: {
+          stage1_similarity: { poolSize: all.length, candidates: candidates.map((c) => ({ id: c.exercise.id, name: c.exercise.name, score: +c.score.toFixed(4) })) },
+          stage2_llm: { model: MODEL, schemaValidation: 'PASSED', attempts, latencyMs, rationale: plan.rationale },
+          stage3_guardrails: checks as GuardrailCheck[],
+        },
+      },
+    });
+    return p;
+  });
+  return { planId: saved.id, weeks, sessionsCreated: sessions.length, attempts, latencyMs, guardrails: checks };
 }
