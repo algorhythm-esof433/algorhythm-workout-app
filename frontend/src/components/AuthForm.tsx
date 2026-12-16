@@ -32,9 +32,10 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [show, setShow] = useState(false);
   const [caps, setCaps] = useState(false);
   const refs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
+  const submitting = useRef(false); // set while this form signs in, so the redirect below does not race it
 
-  // already signed in: no need to see this page
-  useEffect(() => { if (!loading && user && !DEMO) router.replace("/dashboard"); }, [loading, user, router]);
+  // opened while already signed in: no need to see this page
+  useEffect(() => { if (!loading && user && !DEMO && !submitting.current) router.replace("/dashboard"); }, [loading, user, router]);
 
   const local: FieldErrors = reg
     ? {
@@ -66,6 +67,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     const firstBad = order.find((f) => local[f]);
     if (firstBad) { refs.current[firstBad]?.focus(); return; }
     setBusy(true);
+    submitting.current = true;
     try {
       if (reg) {
         await register(v.email.trim(), v.password, v.fullName.trim().replace(/\s+/g, " "));
@@ -75,6 +77,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
         router.push("/dashboard");
       }
     } catch (err) {
+      submitting.current = false;
       const ae = err instanceof ApiError ? err : null;
       const fields = (ae?.fields ?? {}) as FieldErrors;
       if (Object.keys(fields).length) {
