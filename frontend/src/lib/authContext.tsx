@@ -33,7 +33,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!localStorage.getItem("token")) {
+    // demo mode has no log-in: the api stub returns a sample user
+    if (!localStorage.getItem("token") && process.env.NEXT_PUBLIC_DEMO !== "1") {
       queueMicrotask(() => setLoading(false)); // not synchronously inside the effect (react-hooks/set-state-in-effect)
       return;
     }
