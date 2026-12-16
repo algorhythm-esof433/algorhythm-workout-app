@@ -22,7 +22,7 @@ const completeBody = z.object({
     actualWeight: z.number().min(0).max(1000),
     actualReps: z.number().int().min(0).max(100),
     actualRpe: z.number().min(1).max(10),
-    notes: z.string().trim().max(200).optional().transform((v) => v || undefined),
+    notes: z.string().trim().max(200).optional().transform((v) => v || null),
   })).max(200),
 });
 
