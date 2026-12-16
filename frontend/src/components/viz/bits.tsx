@@ -72,5 +72,9 @@ export function useExerciseName() {
 
 export function useSessionTitle() {
   const { tk } = useI18n();
-  return (title: string) => tk(`title.${title}`, title);
+  // plan titles can carry a suffix, e.g. "Upper Body A (deload)" from aiPlanService
+  return (title: string) => {
+    const m = /^(.*?)(?: \((deload|next week)\))?$/.exec(title)!;
+    return tk(`title.${m[1]}`, m[1]) + (m[2] ? ` (${tk(`title.${m[2]}`, m[2])})` : "");
+  };
 }

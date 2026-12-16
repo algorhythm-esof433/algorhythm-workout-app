@@ -5,10 +5,10 @@ import { ArrowRight, Dumbbell, Flame, Timer, Trophy } from "lucide-react";
 import AdaptationBanner from "@/components/ai/AdaptationBanner";
 import MuscleMap from "@/components/viz/MuscleMap";
 import { Ring, useSessionTitle } from "@/components/viz/bits";
-import { getHistory } from "@/lib/tracker/api";
-import { demoSession, mondayOf } from "@/lib/tracker/demo";
-import { streak } from "@/lib/tracker/metrics";
-import type { HistorySession } from "@/lib/tracker/types";
+import { getHistory, getSession } from "@/lib/tracker/api";
+import { mondayOf } from "@/lib/tracker/demo";
+import { nextSession, streak } from "@/lib/tracker/metrics";
+import type { HistorySession, WorkoutSessionDetail } from "@/lib/tracker/types";
 import { useI18n } from "@/lib/i18n";
 
 export default function Home() {
@@ -17,24 +17,32 @@ export default function Home() {
   const [banner, setBanner] = useState(true); // mock until feedbackEngine is wired (GET /api/ai/check)
   const [done, setDone] = useState(false);
   const [history, setHistory] = useState<HistorySession[] | null>(null);
+  const [nextDetail, setNextDetail] = useState<WorkoutSessionDetail | null>(null);
 
-  useEffect(() => { getHistory(8).then((r) => setHistory(r.data)); }, []);
+  useEffect(() => {
+    let alive = true;
+    getHistory(8).then(async (r) => {
+      if (!alive) return;
+      setHistory(r.data);
+      const next = nextSession(r.data);
+      if (next) { const d = await getSession(next.id); if (alive) setNextDetail(d.data); }
+    });
+    return () => { alive = false; };
+  }, []);
 
   const info = useMemo(() => {
     if (!history) return null;
     const monday = mondayOf(); monday.setHours(0, 0, 0, 0);
     const thisWeek = history.filter((s) => new Date(s.scheduledDate) >= monday);
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const open = thisWeek.filter((s) => s.status !== "COMPLETED");
-    const next = open.find((s) => new Date(s.scheduledDate) >= today) ?? open[0] ?? thisWeek[0];
+    const next = nextSession(history);
     return {
       doneThisWeek: thisWeek.filter((s) => s.status === "COMPLETED").length,
       plannedThisWeek: thisWeek.length,
       streak: streak(history),
       next,
-      nextDetail: next ? demoSession(next.id) : null,
+      nextDetail: next && nextDetail?.id === next.id ? nextDetail : null,
     };
-  }, [history]);
+  }, [history, nextDetail]);
 
   const muscles = info?.nextDetail ? [...new Set(info.nextDetail.plannedExercises.map((p) => p.exercise.primaryMuscle))] : [];
   const minutes = info?.nextDetail ? Math.round(info.nextDetail.plannedExercises.reduce((s, p) => s + p.targetSets * (p.restSeconds + 45), 0) / 60) : 0;

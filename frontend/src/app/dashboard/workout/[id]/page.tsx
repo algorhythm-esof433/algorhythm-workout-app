@@ -3,14 +3,15 @@
 // with a rest timer, previous-session "ghost" numbers and the Quick Pivot swap.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { ArrowLeftRight, CalendarDays, Check, ChevronLeft, Flame, Plus, Timer, Trophy } from "lucide-react";
 import MuscleMap from "@/components/viz/MuscleMap";
 import { DemoBadge, EquipmentChip, Ring, useExerciseName, useSessionTitle } from "@/components/viz/bits";
 import SetLoggerRow from "@/components/workout/SetLoggerRow";
 import RestTimer from "@/components/workout/RestTimer";
 import QuickPivotModal from "@/components/workout/QuickPivotModal";
-import { completeSession, getLastSets, getSession, pivotExercise } from "@/lib/tracker/api";
+import { completeSession, getHistory, getLastSets, getSession, pivotExercise } from "@/lib/tracker/api";
+import { nextSession } from "@/lib/tracker/metrics";
 import { addLocalCompleted, clearDraft, loadDraft, saveDraft } from "@/lib/tracker/store";
 import { avgRpe, bestE1rm, localAdaptationNote, volumeOf } from "@/lib/tracker/metrics";
 import type { Exercise, PivotReason, PivotResult, PlannedExercise, SetLog, Source, WorkoutSessionDetail } from "@/lib/tracker/types";
@@ -28,6 +29,7 @@ const fmtClock = (s: number) => {
 
 export default function WorkoutPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const { t, num, date, lang } = useI18n();
   const exName = useExerciseName();
   const sessionTitle = useSessionTitle();
@@ -50,6 +52,13 @@ export default function WorkoutPage() {
   useEffect(() => {
     let alive = true;
     (async () => {
+      // /dashboard/workout/next (the "Train" menu item): open the next workout that is not done yet
+      if (id === "next") {
+        const h = await getHistory(1);
+        const next = h.source === "demo" ? "1" : nextSession(h.data)?.id;
+        if (alive) router.replace(next ? `/dashboard/workout/${next}` : "/dashboard/calendar");
+        return;
+      }
       const s = await getSession(id);
       if (!alive) return;
       const draft = loadDraft(id);
@@ -60,7 +69,7 @@ export default function WorkoutPage() {
       if (alive) setLastSets(ls.data);
     })();
     return () => { alive = false; };
-  }, [id]);
+  }, [id, router]);
 
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 1000);
@@ -136,7 +145,7 @@ export default function WorkoutPage() {
       addLocalCompleted({ id, title: session!.title, scheduledDate: session!.scheduledDate, status: "COMPLETED", completedAt: new Date().toISOString(), logs });
     }
     clearDraft(id);
-    setSummary((s) => s && { ...s, saving: false, source: res.source, note: res.data.adaptationNotes ?? (res.source === "demo" ? localAdaptationNote(logs, lang) : null) });
+    setSummary((s) => s && { ...s, saving: false, source: res.source, note: res.data.adaptationNotes ?? localAdaptationNote(logs, lang) });
   }
 
   if (!session) {

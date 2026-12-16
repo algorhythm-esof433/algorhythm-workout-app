@@ -14,7 +14,8 @@ export function weekOf(start: Date) {
   return Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); return iso(d); });
 }
 
-export default function DragDropCalendar({ initial, days }: { initial: Session[]; days: string[] }) {
+// demo: moves stay on this page only (no backend to save them to)
+export default function DragDropCalendar({ initial, days, demo = false }: { initial: Session[]; days: string[]; demo?: boolean }) {
   const { t, locale } = useI18n();
   const sessionTitle = useSessionTitle();
   const [sessions, setSessions] = useState(initial);
@@ -27,7 +28,9 @@ export default function DragDropCalendar({ initial, days }: { initial: Session[]
     const tt = at(date).getTime(), moved = { ...cur, date };
     const clash = heavy(moved) && next.some((s) => s.id !== id && heavy(s) && Math.abs(at(s.date).getTime() - tt) <= 86400000);
     setMsg(clash ? "clash" : "");
-    try { await api("/api/plans/calendar-move", { method: "PATCH", body: JSON.stringify({ sessionId: id, date }) }); }
+    if (demo) return;
+    // PATCH /api/sessions/:id/reschedule  { scheduledDate: ISO }  (backend/src/routes/session.routes.ts)
+    try { await api(`/api/sessions/${encodeURIComponent(id)}/reschedule`, { method: "PATCH", body: JSON.stringify({ scheduledDate: new Date(`${date}T12:00:00`).toISOString() }) }); }
     catch { setSessions(prev); setMsg("fail"); }
   }
 
@@ -41,11 +44,13 @@ export default function DragDropCalendar({ initial, days }: { initial: Session[]
             <div key={day} onDragOver={(e) => e.preventDefault()} onDrop={() => drag && move(drag, day)} className="min-h-24 rounded-md border border-line bg-white p-2 md:min-h-40">
               <p className="mb-2 text-xs font-semibold text-steel">{d.toLocaleDateString(locale, { weekday: "short", day: "numeric" })}</p>
               {sessions.filter((s) => s.date === day).map((s) => (
-                <div key={s.id} draggable onDragStart={() => setDrag(s.id)} onDragEnd={() => setDrag(null)} className="cursor-grab rounded bg-ink p-2 text-sm text-bone">
+                <div key={s.id} draggable onDragStart={() => setDrag(s.id)} onDragEnd={() => setDrag(null)} className={`cursor-grab rounded bg-ink p-2 text-sm text-bone ${s.status === "COMPLETED" ? "opacity-60" : ""}`}>
                   {sessionTitle(s.title)}
-                  <Link href={`/dashboard/workout/${s.id}`} className="mt-2 flex items-center justify-center gap-1 rounded bg-ember py-1 text-xs font-bold text-ink" draggable={false}>
-                    <Play className="h-3 w-3" aria-hidden />{t("c.start")}
-                  </Link>
+                  {s.status === "COMPLETED"
+                    ? <p className="mt-2 text-center text-xs font-semibold text-ember">✓ {t("c.done")}</p>
+                    : <Link href={`/dashboard/workout/${s.id}`} className="mt-2 flex items-center justify-center gap-1 rounded bg-ember py-1 text-xs font-bold text-ink" draggable={false}>
+                        <Play className="h-3 w-3" aria-hidden />{t("c.start")}
+                      </Link>}
                   <select aria-label={t("c.move", { t: sessionTitle(s.title) })} className="mt-2 w-full rounded bg-bone p-1 text-xs text-ink md:hidden" value={day} onChange={(e) => move(s.id, e.target.value)}>
                     {days.map((o) => <option key={o} value={o}>{at(o).toLocaleDateString(locale, { weekday: "long" })}</option>)}
                   </select>

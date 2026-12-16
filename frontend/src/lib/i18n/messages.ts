@@ -56,6 +56,13 @@ export const en = {
   "title.Upper Body B": "Upper Body B",
   "title.Lower Body A": "Lower Body A",
   "title.Lower Body B": "Lower Body B",
+  "title.Upper Body C": "Upper Body C",
+  "title.Lower Body C": "Lower Body C",
+  "title.Full Body A": "Full Body A",
+  "title.Full Body B": "Full Body B",
+  "title.Full Body C": "Full Body C",
+  "title.deload": "deload",
+  "title.next week": "next week",
 
   // live workout tracker
   "w.eyebrow": "Gym floor",
@@ -206,6 +213,10 @@ export const en = {
   "c.clash": "Heads up: two leg or lower-body days are now back-to-back. Muscles need about 48 hours to recover.",
   "c.moveFail": "Couldn't move that workout. It's back where it was.",
   "c.move": "Move {t}",
+  "c.done": "Done",
+  "c.empty": "No workouts this week.",
+  "c.generate": "Generate my plan",
+  "c.generating": "Building your plan…",
 };
 
 export type MessageKey = keyof typeof en;
@@ -262,6 +273,13 @@ export const tr: Record<MessageKey, string> = {
   "title.Upper Body B": "Üst Vücut B",
   "title.Lower Body A": "Alt Vücut A",
   "title.Lower Body B": "Alt Vücut B",
+  "title.Upper Body C": "Üst Vücut C",
+  "title.Lower Body C": "Alt Vücut C",
+  "title.Full Body A": "Tüm Vücut A",
+  "title.Full Body B": "Tüm Vücut B",
+  "title.Full Body C": "Tüm Vücut C",
+  "title.deload": "hafif hafta",
+  "title.next week": "gelecek hafta",
 
   "w.eyebrow": "Salon modu",
   "w.backToCalendar": "Takvim",
@@ -406,4 +424,8 @@ export const tr: Record<MessageKey, string> = {
   "c.clash": "Dikkat: iki bacak/alt vücut günü art arda geldi. Kasların toparlanması için yaklaşık 48 saat gerekir.",
   "c.moveFail": "Antrenman taşınamadı, eski yerine geri alındı.",
   "c.move": "{t} antrenmanını taşı",
+  "c.done": "Tamamlandı",
+  "c.empty": "Bu hafta antrenman yok.",
+  "c.generate": "Planımı oluştur",
+  "c.generating": "Planın hazırlanıyor…",
 };

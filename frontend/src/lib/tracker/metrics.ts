@@ -128,3 +128,13 @@ export function localAdaptationNote(logs: SetLog[], lang: "en" | "tr") {
   }
   return null;
 }
+
+/** The workout to do next: the first open session from today on, else the first open one this week. */
+export function nextSession(history: HistorySession[], now = new Date()) {
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const monday = new Date(today); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const open = history
+    .filter((s) => s.status !== "COMPLETED" && s.status !== "SKIPPED" && new Date(s.scheduledDate) >= monday)
+    .sort((a, b) => +new Date(a.scheduledDate) - +new Date(b.scheduledDate));
+  return open.find((s) => new Date(s.scheduledDate) >= today) ?? open[0] ?? null;
+}

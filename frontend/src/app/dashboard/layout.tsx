@@ -7,11 +7,11 @@ import { useAuth } from "@/lib/authContext";
 import { LanguageToggle, useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n/messages";
 
-// "Train" opens the next workout of the week (demo ids 1–3 match the calendar mock).
+// "Train" opens the next workout that is not done yet (resolved in workout/[id]/page.tsx).
 const nav: [string, MessageKey, typeof House][] = [
   ["/dashboard", "nav.home", House],
   ["/dashboard/calendar", "nav.calendar", CalendarDays],
-  ["/dashboard/workout/1", "nav.train", Dumbbell],
+  ["/dashboard/workout/next", "nav.train", Dumbbell],
   ["/dashboard/library", "nav.library", BookOpen],
   ["/dashboard/analytics", "nav.progress", ChartNoAxesCombined],
 ];
@@ -25,7 +25,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     if (!loading && !user && !process.env.NEXT_PUBLIC_DEMO) r.replace("/login");
   }, [loading, user, r]);
 
-  const isActive = (h: string) => (h === "/dashboard" ? path === h : path.startsWith(h.replace(/\/1$/, "")));
+  const isActive = (h: string) => (h === "/dashboard" ? path === h : path.startsWith(h.replace(/\/next$/, "")));
 
   return (
     <div className="min-h-screen md:flex">

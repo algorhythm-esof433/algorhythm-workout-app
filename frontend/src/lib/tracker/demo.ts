@@ -204,9 +204,9 @@ export function rankAlternatives(current: Exercise, excludeIds: string[], reason
     .slice(0, 3);
 }
 
-export function demoPivot(current: Exercise, excludeIds: string[], reason: PivotReason): PivotResult {
+export function demoPivot(current: Exercise, excludeIds: string[], reason: PivotReason, pool: Exercise[] = CATALOG): PivotResult {
   if (reason === "SHORT_ON_TIME") return { action: "TRIM" };
-  const ranked = rankAlternatives(current, excludeIds, reason);
+  const ranked = rankAlternatives(current, excludeIds, reason, pool);
   if (!ranked.length) return { action: "SWAP", alternatives: [] };
   return { action: "SWAP", to: ranked[0].exercise, matchScore: ranked[0].score, alternatives: ranked };
 }
